@@ -241,6 +241,8 @@ const char* buzMusic[] = {
   "BackToTh:d=4,o=6,b=180:2c,8b5,8a5,b5,a5,g5,1a5,p,d,2c,8b5,8a5,b5,a5,g5,1a5"
 };
 
+// nombre de melodies disponibles (indice max = NB_MUSIC-1)
+const int NB_MUSIC = sizeof(buzMusic)/sizeof(buzMusic[0]);
 //***************************************
 
 //******************
@@ -322,7 +324,7 @@ struct sConfigSys {
   char URL_Data2[100];
   char URL_Data3[100];
   char URL_Dataupd[100];
-  bool alDay[7];              // jour alarme
+  bool alDay[8];              // jour alarme (indices 1 a 7 = weekday(), 0 inutilise)
   int fxint;                  // intensité par defaut fx visuel
   byte fxcolor;               //colueur par defaut fx
   char hflag[10];              // flag autorisé pour historique
@@ -481,7 +483,7 @@ struct sNotif {
   int cycle;
 };
 
-sNotif Notification[7];
+sNotif Notification[MAX];
 byte tab_notif=1;
 sNotif fxNotif;
 
@@ -956,6 +958,7 @@ info="H:ok";
    JsonArray stamp = docHisto["date"];
    JsonArray flag = docHisto["flag"];
    int index = notif.size();
+   if (index > MAX_HIST) index = MAX_HIST;   // ne jamais depasser le tableau histNotif
 
    for (int i=0;i<index;i++) {
    strlcpy(histo[i].Notif,notif[i] ,sizeof(histo[i].Notif) );
@@ -997,9 +1000,11 @@ void saveHisto(const char *fileHist,String json) {
 
 // gestion Historique
 void addHisto(String msg,int NZO,char flag) {
+  if (indexHist>MAX_HIST) indexHist=MAX_HIST;
   if (indexHist>0) {
-    //decalege tableau si plus dun enregistrement
-    for (int i=indexHist;i>0;i--)
+    //decalage tableau si plus dun enregistrement (le plus ancien est perdu si plein)
+    int last = (indexHist < MAX_HIST) ? indexHist : MAX_HIST-1;
+    for (int i=last;i>0;i--)
     {
       memcpy( histNotif[i].Notif,histNotif[i-1].Notif, sizeof(histNotif[i].Notif) );
       histNotif[i].date=histNotif[i-1].date;
@@ -1011,9 +1016,7 @@ void addHisto(String msg,int NZO,char flag) {
   histNotif[0].date=now();
   histNotif[0].flag=flag;
   // test index
-  if (indexHist > MAX_HIST-1) {
-    indexHist=MAX_HIST-1;
-  } else indexHist++;
+  if (indexHist < MAX_HIST) indexHist++;
 }
 
 bool checkFlag(char F) {
@@ -1353,7 +1356,7 @@ void audio(char action='P')
 {
 switch (hardConfig.typeAudio) {
   case 1 : // Buzzer - HP
-          if (notifAudio.fx>0)
+          if (notifAudio.fx>0 && notifAudio.fx<NB_MUSIC)
           {
           //  String song= "AdamsFami:d=4,o=6,b=127:8c,f,8a,f,8c,b5,2g,8f,e,8g,e,8e5,a5,2f,8c,f,8a,f,8c,b5,2g,8f,e,8c,d,8e,1f,8c,8d,8e,8f,1p,8d,8e,8f_,8g,1p,8d,8e,8f_,8g,p,8d,8e,8f_,8g,p,c,8e,1f";
                 notifAudio.state=true;
@@ -1749,7 +1752,7 @@ void displayTimer(char *psz,bool f) {
       h  = minuteur / 60 / 60 % 24;
       m = minuteur / 60 % 60;
       s = minuteur % 60;
-  char Sec[2];
+  char Sec[4] = "";   // 2 chiffres + fin de chaine
   sprintf(Sec,"%02d",s);
   createSecondes(Sec);
     if (h>0) sprintf(psz,"%c %1d%c%02d%s",(CRStop ? 91 : 90 ),h,(f || CRStop ? ':' : ' '),m,Sec);
@@ -1788,7 +1791,7 @@ void getFormatClock(char *psz, bool f = true)
 
   if (configSys.HOR) {
   if (zoneTime==zoneMsg) displayClock();
-  char Sec[2];
+  char Sec[4] = "";   // 2 chiffres + fin de chaine, vide si secondes masquees
   if ((hardConfig.zoneTime<5 && configSys.REV) || (hardConfig.zoneTime<5 && minuteur>0)) configSys.SEC=false;
 
   if (CR) displayTimer(psz,f);
@@ -1838,7 +1841,7 @@ if (testurl>=6) {
 
     if (configSys.DEBUG) {
           Serial.println("valeur de URL dans tobox : " + url);
-          Serial.println("valeur httpcode : " + httpCode);
+          Serial.println("valeur httpcode : " + String(httpCode));
         }
   http.end();
   }
@@ -2019,7 +2022,7 @@ bool optionsBool( bool *pOpt, String val) {
   if (configSys.DEBUG) Serial.println("Debug valeur bool ="+String(val));
   if (val == "true" || val =="1")   newval=true; //*pOpt=true;
   else if (val == "false" || val =="0")  newval=false;  //*pOpt=false;
-  else result=false;
+  else return false;   // valeur invalide : on ne touche pas a l'option
   if (newval != *pOpt) *pOpt=newval;
   else result=false;
   if (configSys.DEBUG)  Serial.println("valeur test = "+String(result));
@@ -2043,7 +2046,7 @@ bool validString(String val,int s ,int e) {
 }
 
 // pour Decoupage chaine
-void optionsSplit(byte *Opt,String Val,char split,int t=0) {
+void optionsSplit(byte *Opt,int maxN,String Val,char split,int t=0) {
   if (configSys.DEBUG) Serial.println("valeur de function split :  "+Val);
   int  r=0;
 
@@ -2051,6 +2054,7 @@ void optionsSplit(byte *Opt,String Val,char split,int t=0) {
    {
     if(Val.charAt(i) == split)
      {
+       if (t>=maxN) break;   // tableau plein : on ignore le surplus
        Opt[t] = Val.substring(r, i).toInt();
        r=(i+1);
       if (configSys.DEBUG) Serial.println("valeur tableau:  "+String(t)+" - valeur : "+String(Opt[t]));
@@ -2061,13 +2065,14 @@ void optionsSplit(byte *Opt,String Val,char split,int t=0) {
 
 
 
-void optionsSplit(bool *Opt,String Val,char split,int t=0) {
+void optionsSplit(bool *Opt,int maxN,String Val,char split,int t=0) {
   Serial.println("valeur de function split bool :  "+Val);
   int  r=0;
    for (int i=0; i < Val.length(); i++)
    {
     if(Val.charAt(i) == split)
      {
+       if (t>=maxN) break;   // tableau plein : on ignore le surplus
        if (Val.substring(r, i)=="true") Opt[t]=true;
        else Opt[t]=false;
        r=(i+1);
@@ -2087,13 +2092,15 @@ String setConfig(String key,String value) {
         if (key=="zonetime") {optionsNum(&hardConfig.zoneTime,value,4,hardConfig.maxDisplay);upCfg=2;}
         if (key=="maxzonemsg") {
           maxMsg=floor(hardConfig.maxDisplay - hardConfig.zoneTime);
+          // pas plus de zones que les tableaux ne peuvent en contenir (MAX zones au total)
+          if (maxMsg > MAX-(hardConfig.XL ? 2 : 1)) maxMsg = MAX-(hardConfig.XL ? 2 : 1);
           optionsNum(&hardConfig.maxZonesMsg,value,0,maxMsg);
           upCfg=2;
         }
         if (key=="perso") if (optionsBool(&hardConfig.perso,value)) upCfg=2;
         if (key=="charoff") {configSys.charOff=value.toInt(); upCfg=1;}
         if (key=="setup") if (optionsBool(&hardConfig.setup,value)) upCfg=2;
-        if (key=="zp") {optionsSplit(hardConfig.ZP,value,',');upCfg=2;}
+        if (key=="zp") {optionsSplit(hardConfig.ZP,sizeof(hardConfig.ZP),value,',');upCfg=2;}
         if (key=="speed") {optionsNum(&configSys.scrollSpeed,value,5,100);upCfg=1;}
         if (key=="pause") {optionsNum(&configSys.pauseTime,value,0,180);upCfg=1;}
         if (key=="debug") if (optionsBool(&configSys.DEBUG,value)) upCfg=1;
@@ -2146,7 +2153,7 @@ String setConfig(String key,String value) {
             val.toCharArray(configSys.URL_Dataupd,sizeof(configSys.URL_Dataupd));
             upCfg=1;
         }
-        if (key=="action") {optionsSplit(configSys.action,value,',');upCfg=1;}
+        if (key=="action") {optionsSplit(configSys.action,sizeof(configSys.action),value,',');upCfg=1;}
         if (key=="broker") if (optionsBool(&configSys.broker,value)) {upCfg=10;}
         if (key=="ipbroker") if (validString(value,8,50))
             {  val=value;
@@ -2177,15 +2184,15 @@ String setConfig(String key,String value) {
         if (key=="tempoddht") {optionsNum(&configSys.tempDDHT,value,1,120);upCfg=1;}
         if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg=2;
         if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg=2;
-        if (key=="clic") {optionsSplit(configSys.clic,value,',');upCfg=1;}
+        if (key=="clic") {optionsSplit(configSys.clic,sizeof(configSys.clic),value,',');upCfg=1;}
         if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,3);upCfg=2;}
         if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg=1;}
         if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg=1;}
         if (key=="color") {optionsNum(&configSys.fxcolor,value,0,7);upCfg=1;}
         if (key=="fxcr") {optionsNum(&configSys.fxCR,value,0,5);upCfg=1;}
         if (key=="fxal") {optionsNum(&configSys.fxAL,value,0,5);upCfg=1;}
-        if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,30);upCfg=1;}
-        if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,30);upCfg=1;}
+        if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,NB_MUSIC-1);upCfg=1;}
+        if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,NB_MUSIC-1);upCfg=1;}
         if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,4);upCfg=2;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
@@ -2223,8 +2230,8 @@ String setConfig(String key,String value) {
                                             val.toCharArray(configSys.msgAlarme,sizeof(configSys.msgAlarme));
                                             upCfg=1;
                                             }
-        if (key=="horon") { optionsSplit(configSys.horon,value+":",':');upCfg=1;}
-        if (key=="horoff") { optionsSplit(configSys.horoff,value+":",':');upCfg=1;}
+        if (key=="horon") { optionsSplit(configSys.horon,sizeof(configSys.horon),value+":",':');upCfg=1;}
+        if (key=="horoff") { optionsSplit(configSys.horoff,sizeof(configSys.horoff),value+":",':');upCfg=1;}
         if (key=="hoo") if (optionsBool(&configSys.hoo,value)) upCfg=1;
         if (key=="crtime") {optionsNum(&configSys.CrTime,value,1,120);upCfg=1;}
         if (key=="checktime") {checkntp=true;rep="mise a jour horloge";displayNotif("upTime",zoneTime,2);}
@@ -2342,7 +2349,7 @@ String SetOptions(String key,String value) {
         rep="LUM : "+String(configSys.LUM)+" et INT: "+String(configSys.intensity);
       }
       if (key=="TIMEREV") {
-        optionsSplit(configSys.timeREV,value+":",':');
+        optionsSplit(configSys.timeREV,sizeof(configSys.timeREV),value+":",':');
         upOpt=1;
         configSys.REV=true;
         rep="TIMEREV :"+String(configSys.timeREV[0])+"-"+String(configSys.timeREV[1]);
@@ -2364,7 +2371,7 @@ String SetOptions(String key,String value) {
     }
     if (key=="CR") if (optionsBool(&CR,value)) {rep="CR:"+String(CR);upOpt=2;}
     if (key=="CRSTP") if (optionsBool(&CRStop,value)) {rep="CRSTOP:"+String(CRStop);}
-    if (key=="ALD") {optionsSplit(configSys.alDay,value,',');rep="ALD:"+value;upOpt=1;}
+    if (key=="ALD") {optionsSplit(configSys.alDay,sizeof(configSys.alDay),value,',');rep="ALD:"+value;upOpt=1;}
     return rep;
 }
 void updateOptions() {
@@ -2467,7 +2474,7 @@ String prepNotif(String key,String val) {
   }
   if (key=="NUM") {
     if (hardConfig.typeAudio==1) {
-            optionsNum(&notifAudio.fx,val,0,30);
+            optionsNum(&notifAudio.fx,val,0,NB_MUSIC-1);
 
           }
     else if (hardConfig.typeAudio==2) optionsNum(&notifAudio.piste,val,0,totalMP3);
@@ -3395,10 +3402,10 @@ server.onNotFound([]() {
      Serial.println("Pb communication:");
      Serial.println("1.SVP verifier connexion serie!");
      Serial.println("2.SVP verifier SDcard !");
-     while(true){
-          delay(0); // Code to compatible with ESP8266 watch dog.
-        }
+     // on continue sans audio au lieu de bloquer le Notifheure
+     infoSys="Erreur MP3 - ";
      }
+     else {
       //Serial.println("DFPlayer Mini En ligne.");
       myDFPlayer.setTimeOut(500); // Définit un temps de time out sur la communication série à 500 ms
       infoSetup(3," 3..");
@@ -3414,6 +3421,7 @@ server.onNotFound([]() {
     nMP3_1=myDFPlayer.readFileCountsInFolder(1); // dossier 1 , nombre fichier
     // Joue le premier morceau de la liste
     myDFPlayer.playFolder(1,configSys.MP3Start);
+     } // fin DFPlayer OK
     }
     break;
   }
@@ -3493,6 +3501,8 @@ if (configSys.DEBUG) Serial.println("valeur xl = "+String(xl));
 _maxZones=xl;
 
 _maxDisplayMsg=hardConfig.maxDisplay-xl*hardConfig.zoneTime;
+// securite : config EEPROM ancienne ou incoherente -> on limite au nombre de zones gerees
+if (hardConfig.maxZonesMsg > MAX-xl) hardConfig.maxZonesMsg = MAX-xl;
 Serial.println("Display dispo pour notif : "+String(_maxDisplayMsg));
 if (_maxDisplayMsg > 0 && hardConfig.maxZonesMsg>0) {
     WZN = floor(_maxDisplayMsg/hardConfig.maxZonesMsg );
