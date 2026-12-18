@@ -34,8 +34,9 @@ const String espType="ESP8266";
 #include "extAscii_ParolaFont.h"
 // bibliotheque JSON
 #include <ArduinoJson.h>
-//NTP
-#include <NTPClient.h>
+//NTP : client SNTP natif ESP8266 ( configTime ) + fuseau POSIX ( heure ete/hiver auto )
+#include <coredecls.h>   // settimeofday_cb
+#include "tz_db.h"       // table fuseaux IANA -> regle POSIX
 #include <TimeLib.h>
 //#include <Timezone.h> 
 //#include <ESP8266WiFi.h>
@@ -62,7 +63,6 @@ const String espType="ESP8266";
 #include <ClickButton.h>
 // bibliotheque adafruit neopixel
 #include <Adafruit_NeoPixel.h>
-#include <TZ.h>
 
 //***************************
 // admin page config
@@ -208,6 +208,8 @@ const char* www_password = "notif";
 #define MAX_DEVICES 64
 // Max zone à gerer
 #define MAX 8
+// nombre d'elements d'un tableau
+#define ARRAY_LEN(a) (sizeof(a)/sizeof((a)[0]))
 
 //*********************************************
 //********** AUDIO OUT BUZZER / HP ************
@@ -322,7 +324,7 @@ struct sConfigSys {
   char URL_Data2[100];
   char URL_Data3[100];
   char URL_Dataupd[100];
-  bool alDay[7];              // jour alarme
+  bool alDay[8];              // jour alarme
   int fxint;                  // intensité par defaut fx visuel
   byte fxcolor;               //colueur par defaut fx
   char hflag[10];              // flag autorisé pour historique
@@ -364,16 +366,14 @@ size_t strlcpy(char *dst, const char *src, size_t size);
 File fsUploadFile;
 
 // init network (wifi , broker )
-WiFiUDP ntpUDP;
 WiFiClient espClient;
 WiFiClient htclient;
 HTTPClient http;
 PubSubClient MQTTclient(espClient);
 
-// By default 'pool.ntp.org' is used with 60 seconds update interval and
-// no offset
-
-NTPClient timeClient(ntpUDP, NTPSERV,0, synchroNTP);
+// Heure : la synchro SNTP tourne en tache de fond ( toutes les heures )
+volatile bool ntpSyncEvent = false;   // positionné par le callback SNTP
+int currentOffset = OFFSET_VALUE;     // decalage UTC actuel en minutes ( ete/hiver inclus )
 
 //variable pour inversion zone superieur selon module
 bool invertUpperZone = false;  // Type ICS ou FC16
@@ -481,7 +481,7 @@ struct sNotif {
   int cycle;
 };
 
-sNotif Notification[7];
+sNotif Notification[MAX];
 byte tab_notif=1;
 sNotif fxNotif;
 
@@ -956,6 +956,7 @@ info="H:ok";
    JsonArray stamp = docHisto["date"];
    JsonArray flag = docHisto["flag"];
    int index = notif.size();
+   if (index > MAX_HIST) index = MAX_HIST;  // fichier trop long : on ignore le surplus
 
    for (int i=0;i<index;i++) {
    strlcpy(histo[i].Notif,notif[i] ,sizeof(histo[i].Notif) );
@@ -999,7 +1000,9 @@ void saveHisto(const char *fileHist,String json) {
 void addHisto(String msg,int NZO,char flag) {
   if (indexHist>0) {
     //decalege tableau si plus dun enregistrement
-    for (int i=indexHist;i>0;i--)
+    // le dernier element (MAX_HIST-1) est ecrasé si l'historique est plein
+    int last = (indexHist < MAX_HIST) ? indexHist : MAX_HIST-1;
+    for (int i=last;i>0;i--)
     {
       memcpy( histNotif[i].Notif,histNotif[i-1].Notif, sizeof(histNotif[i].Notif) );
       histNotif[i].date=histNotif[i-1].date;
@@ -1011,9 +1014,7 @@ void addHisto(String msg,int NZO,char flag) {
   histNotif[0].date=now();
   histNotif[0].flag=flag;
   // test index
-  if (indexHist > MAX_HIST-1) {
-    indexHist=MAX_HIST-1;
-  } else indexHist++;
+  if (indexHist < MAX_HIST) indexHist++;
 }
 
 bool checkFlag(char F) {
@@ -1147,7 +1148,8 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
   doctime.add(config.timeREV[1]);
   docConfig["NTPSERVER"]=config.NTPSERVER;
   docConfig["SUFFIXEHOST"]=config.hostName;
-  docConfig["TZOFFSET"]=hardConfig.Offset;
+  // decalage reel actuel ( heure d'ete incluse ) si heure synchronisée
+  docConfig["TZOFFSET"]= ntpOK ? currentOffset : hardConfig.Offset;
   docConfig["TIMEADJUST"]=config.timeAdjust;
   docConfig["IDNOTIF"]=idNotif;
   JsonArray dochon = docConfig.createNestedArray("HORON");
@@ -1710,7 +1712,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
 void displayHisto() {
 //LuN=configSys.intensity;
 String msgHisto;
-char djh[5];
+char djh[6];
 static int iH=0;
 static uint32_t timerhist=0;
 if( millis() - timerhist >= 60000) {
@@ -1749,7 +1751,7 @@ void displayTimer(char *psz,bool f) {
       h  = minuteur / 60 / 60 % 24;
       m = minuteur / 60 % 60;
       s = minuteur % 60;
-  char Sec[2];
+  char Sec[4] = "";
   sprintf(Sec,"%02d",s);
   createSecondes(Sec);
     if (h>0) sprintf(psz,"%c %1d%c%02d%s",(CRStop ? 91 : 90 ),h,(f || CRStop ? ':' : ' '),m,Sec);
@@ -1788,7 +1790,7 @@ void getFormatClock(char *psz, bool f = true)
 
   if (configSys.HOR) {
   if (zoneTime==zoneMsg) displayClock();
-  char Sec[2];
+  char Sec[4] = "";
   if ((hardConfig.zoneTime<5 && configSys.REV) || (hardConfig.zoneTime<5 && minuteur>0)) configSys.SEC=false;
 
   if (CR) displayTimer(psz,f);
@@ -2019,7 +2021,7 @@ bool optionsBool( bool *pOpt, String val) {
   if (configSys.DEBUG) Serial.println("Debug valeur bool ="+String(val));
   if (val == "true" || val =="1")   newval=true; //*pOpt=true;
   else if (val == "false" || val =="0")  newval=false;  //*pOpt=false;
-  else result=false;
+  else return false;  // valeur invalide : option inchangée
   if (newval != *pOpt) *pOpt=newval;
   else result=false;
   if (configSys.DEBUG)  Serial.println("valeur test = "+String(result));
@@ -2043,11 +2045,13 @@ bool validString(String val,int s ,int e) {
 }
 
 // pour Decoupage chaine
-void optionsSplit(byte *Opt,String Val,char split,int t=0) {
+// maxT = nombre d'elements du tableau Opt (les valeurs en trop sont ignorées)
+void optionsSplit(byte *Opt,String Val,char split,size_t maxT) {
   if (configSys.DEBUG) Serial.println("valeur de function split :  "+Val);
   int  r=0;
+  size_t t=0;
 
-   for (int i=0; i < Val.length(); i++)
+   for (unsigned int i=0; i < Val.length() && t < maxT; i++)
    {
     if(Val.charAt(i) == split)
      {
@@ -2061,10 +2065,11 @@ void optionsSplit(byte *Opt,String Val,char split,int t=0) {
 
 
 
-void optionsSplit(bool *Opt,String Val,char split,int t=0) {
+void optionsSplit(bool *Opt,String Val,char split,size_t maxT) {
   Serial.println("valeur de function split bool :  "+Val);
   int  r=0;
-   for (int i=0; i < Val.length(); i++)
+  size_t t=0;
+   for (unsigned int i=0; i < Val.length() && t < maxT; i++)
    {
     if(Val.charAt(i) == split)
      {
@@ -2087,13 +2092,15 @@ String setConfig(String key,String value) {
         if (key=="zonetime") {optionsNum(&hardConfig.zoneTime,value,4,hardConfig.maxDisplay);upCfg=2;}
         if (key=="maxzonemsg") {
           maxMsg=floor(hardConfig.maxDisplay - hardConfig.zoneTime);
+          // au plus MAX zones au total ( 1 ou 2 zones horloge + zones message )
+          if (maxMsg > MAX-1) maxMsg = MAX-1;
           optionsNum(&hardConfig.maxZonesMsg,value,0,maxMsg);
           upCfg=2;
         }
         if (key=="perso") if (optionsBool(&hardConfig.perso,value)) upCfg=2;
         if (key=="charoff") {configSys.charOff=value.toInt(); upCfg=1;}
         if (key=="setup") if (optionsBool(&hardConfig.setup,value)) upCfg=2;
-        if (key=="zp") {optionsSplit(hardConfig.ZP,value,',');upCfg=2;}
+        if (key=="zp") {optionsSplit(hardConfig.ZP,value,',',ARRAY_LEN(hardConfig.ZP));upCfg=2;}
         if (key=="speed") {optionsNum(&configSys.scrollSpeed,value,5,100);upCfg=1;}
         if (key=="pause") {optionsNum(&configSys.pauseTime,value,0,180);upCfg=1;}
         if (key=="debug") if (optionsBool(&configSys.DEBUG,value)) upCfg=1;
@@ -2146,7 +2153,7 @@ String setConfig(String key,String value) {
             val.toCharArray(configSys.URL_Dataupd,sizeof(configSys.URL_Dataupd));
             upCfg=1;
         }
-        if (key=="action") {optionsSplit(configSys.action,value,',');upCfg=1;}
+        if (key=="action") {optionsSplit(configSys.action,value,',',ARRAY_LEN(configSys.action));upCfg=1;}
         if (key=="broker") if (optionsBool(&configSys.broker,value)) {upCfg=10;}
         if (key=="ipbroker") if (validString(value,8,50))
             {  val=value;
@@ -2177,7 +2184,7 @@ String setConfig(String key,String value) {
         if (key=="tempoddht") {optionsNum(&configSys.tempDDHT,value,1,120);upCfg=1;}
         if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg=2;
         if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg=2;
-        if (key=="clic") {optionsSplit(configSys.clic,value,',');upCfg=1;}
+        if (key=="clic") {optionsSplit(configSys.clic,value,',',ARRAY_LEN(configSys.clic));upCfg=1;}
         if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,3);upCfg=2;}
         if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg=1;}
         if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg=1;}
@@ -2223,8 +2230,8 @@ String setConfig(String key,String value) {
                                             val.toCharArray(configSys.msgAlarme,sizeof(configSys.msgAlarme));
                                             upCfg=1;
                                             }
-        if (key=="horon") { optionsSplit(configSys.horon,value+":",':');upCfg=1;}
-        if (key=="horoff") { optionsSplit(configSys.horoff,value+":",':');upCfg=1;}
+        if (key=="horon") { optionsSplit(configSys.horon,value+":",':',ARRAY_LEN(configSys.horon));upCfg=1;}
+        if (key=="horoff") { optionsSplit(configSys.horoff,value+":",':',ARRAY_LEN(configSys.horoff));upCfg=1;}
         if (key=="hoo") if (optionsBool(&configSys.hoo,value)) upCfg=1;
         if (key=="crtime") {optionsNum(&configSys.CrTime,value,1,120);upCfg=1;}
         if (key=="checktime") {checkntp=true;rep="mise a jour horloge";displayNotif("upTime",zoneTime,2);}
@@ -2342,7 +2349,7 @@ String SetOptions(String key,String value) {
         rep="LUM : "+String(configSys.LUM)+" et INT: "+String(configSys.intensity);
       }
       if (key=="TIMEREV") {
-        optionsSplit(configSys.timeREV,value+":",':');
+        optionsSplit(configSys.timeREV,value+":",':',ARRAY_LEN(configSys.timeREV));
         upOpt=1;
         configSys.REV=true;
         rep="TIMEREV :"+String(configSys.timeREV[0])+"-"+String(configSys.timeREV[1]);
@@ -2364,7 +2371,7 @@ String SetOptions(String key,String value) {
     }
     if (key=="CR") if (optionsBool(&CR,value)) {rep="CR:"+String(CR);upOpt=2;}
     if (key=="CRSTP") if (optionsBool(&CRStop,value)) {rep="CRSTOP:"+String(CRStop);}
-    if (key=="ALD") {optionsSplit(configSys.alDay,value,',');rep="ALD:"+value;upOpt=1;}
+    if (key=="ALD") {optionsSplit(configSys.alDay,value,',',ARRAY_LEN(configSys.alDay));rep="ALD:"+value;upOpt=1;}
     return rep;
 }
 void updateOptions() {
@@ -2641,22 +2648,103 @@ if(!wifiManager.autoConnect("AP-NotifXL")) {
 
 }
 
+//*****************************************
+// Gestion de l'heure
+//*****************************************
+// Recherche la regle POSIX d'un fuseau IANA ( ex "Europe/Paris" -> "CET-1CEST,M3.5.0,M10.5.0/3" )
+bool tzLookup(const char* name, char* rule, size_t len) {
+  char key[40];
+  size_t i=0;
+  // meme encodage que TZ.h : '/' -> '_' , '-' -> 'm' , '+' -> 'p'
+  for (; name[i] && i<sizeof(key)-1; i++) {
+    char c=name[i];
+    if (c=='/') c='_';
+    else if (c=='-') c='m';
+    else if (c=='+') c='p';
+    key[i]=c;
+  }
+  key[i]='\0';
+  const char* p=TZ_DB;
+  while (pgm_read_byte(p)) {
+    const char* r = p + strlen_P(p) + 1;   // regle associée au nom
+    if (strcmp_P(key,p)==0) {
+      strncpy_P(rule,r,len-1);
+      rule[len-1]='\0';
+      return true;
+    }
+    p = r + strlen_P(r) + 1;               // entrée suivante
+  }
+  return false;
+}
+
+// Regle POSIX a utiliser : fuseau IANA si connu , sinon decalage fixe ( sans heure d'ete )
+void tzRule(char* rule, size_t len) {
+  if (!tzLookup(hardConfig.TZname,rule,len)) {
+    int off=hardConfig.Offset;   // minutes , positif a l'est de Greenwich
+    // en POSIX le signe est inversé : UTC+1 s'ecrit "UTC-1:00"
+    snprintf(rule,len,"UTC%c%d:%02d",(off>=0 ? '-' : '+'),abs(off)/60,abs(off)%60);
+  }
+}
+
+// Heure locale au format "epoch local" ( utilisé par TimeLib : hour() , minute() , now() ... )
+// retourne 0 tant que l'heure n'a pas été synchronisée
+time_t localEpoch() {
+  time_t utc=time(nullptr);
+  if (utc < (time_t)_refTime) return 0;
+  struct tm lt;
+  localtime_r(&utc,&lt);
+  tmElements_t te;
+  te.Second=lt.tm_sec;
+  te.Minute=lt.tm_min;
+  te.Hour=lt.tm_hour;
+  te.Day=lt.tm_mday;
+  te.Month=lt.tm_mon+1;
+  te.Year=lt.tm_year+1900-1970;
+  time_t loc=makeTime(te);
+  currentOffset=(loc-utc)/60;
+  return loc;
+}
+
+// callback SDK : appelé a chaque mise a l'heure ( pas de traitement long ici )
+void onTimeSync(bool from_sntp) {
+  if (from_sntp) ntpSyncEvent=true;
+}
+
+// demarre ( ou relance ) la synchro SNTP avec le fuseau configuré
+void startNTP() {
+  char rule[64];
+  tzRule(rule,sizeof(rule));
+  configTime(rule,configSys.NTPSERVER);
+  setSyncProvider(localEpoch);   // TimeLib relit l'horloge systeme ...
+  setSyncInterval(60);           // ... toutes les 60 s ( plus de derive )
+  if (configSys.DEBUG) Serial.println("NTP : "+String(configSys.NTPSERVER)+" - fuseau "+String(hardConfig.TZname)+" -> "+String(rule));
+}
+
+// prise en compte d'une synchro NTP ( a appeler depuis loop )
+void handleTimeSync() {
+  if (!ntpSyncEvent) return;
+  ntpSyncEvent=false;
+  time_t t=localEpoch();
+  if (t==0) return;
+  setTime(t);
+  if ( _startTime < (long)_refTime ) _startTime=now();
+  _lastSynchro=now();
+  ntpOK=true;
+  if (configSys.DEBUG) Serial.println("Synchro NTP ok - decalage UTC : "+String(currentOffset)+" mn");
+}
+
+// synchro manuelle ( demandée depuis l'interface )
 void checkTime() {
-  byte cpttime=0;
   String infomsg="Ok";
-  while(!timeClient.forceUpdate() && cpttime<TEMPONTP ) {
-  cpttime++;
-  }
-if (cpttime>=TEMPONTP) {
+  ntpSyncEvent=false;
+  startNTP();   // relance une requete SNTP immediate
+  uint32_t t0=millis();
+  while (!ntpSyncEvent && millis()-t0 < TEMPONTP*1000UL) delay(100);
+  if (ntpSyncEvent) handleTimeSync();
+  else {
       if (configSys.DEBUG) Serial.println("Erreur synchro NTP");
-      ntpOK=false;
+      ntpOK=false;   // la synchro continue en tache de fond
       infomsg="Erreur";
-  }
-    else {
-    setTime(timeClient.getEpochTime());
-    if ( _startTime < _refTime ) _startTime=now();
-    _lastSynchro=now();
-    ntpOK=true;
   }
   displayNotif(infomsg,zoneTime,9);
 }
@@ -2678,6 +2766,7 @@ void Led_out() {
     pinMode(LEDPIN,OUTPUT);
     digitalWrite(LEDPIN,configSys.LED);
     }
+    break;
     case 3 : // ring neopixel
     {
       int Br;
@@ -3434,35 +3523,30 @@ server.onNotFound([]() {
    //***************** Etape 2  *******
    //  TIME
      infoSetup(3," 2");
- // recuperation info temps
-  timeClient.setPoolServerName(configSys.NTPSERVER);
-  timeClient.begin();
+ // recuperation info temps ( SNTP natif , fuseau avec heure ete/hiver )
+  settimeofday_cb(onTimeSync);
+  startNTP();
    bool s=true;
    String MsgInfo;
    byte cpttime=0;
-   ntpOK=true;
-while(!timeClient.update() && cpttime<TEMPONTP) {
-  // timeClient.forceUpdate();
+   ntpOK=false;
+while(!ntpSyncEvent && cpttime<TEMPONTP) {
    MsgInfo=(s ? " 2" : " 2 .");
    infoSetup(3,MsgInfo);
    s=!s;
    cpttime++;
    if (configSys.DEBUG) Serial.print(String(cpttime)+" - ");
+   delay(1000);
  }
-if (cpttime>=TEMPONTP) {
-  if (configSys.DEBUG) Serial.println("Erreur synchro serveur temps");
-infoSetup(2," 2");
-infoSys="Erreur synchro Horloge - ";
-//checkTime();
-ntpOK=false;
+if (ntpSyncEvent) {
+  handleTimeSync();
+  if (configSys.DEBUG) Serial.println("time ok :"+String(now())+" offset :"+String(currentOffset)+" minutes");
 }
-if (ntpOK) {
- timeClient.setTimeOffset(hardConfig.Offset*60);
- setTime(timeClient.getEpochTime());
- _startTime=now();
- _lastSynchro=_startTime;
-
-if (configSys.DEBUG) Serial.println("time ok :"+String(now())+" offset :"+String(hardConfig.Offset)+" minutes");
+else {
+  // pas bloquant : la synchro SNTP continue en tache de fond , l'heure se mettra a jour seule
+  if (configSys.DEBUG) Serial.println("Erreur synchro serveur temps");
+  infoSetup(2," 2");
+  infoSys="Erreur synchro Horloge - ";
 }
 // historique
 loadHisto(fileHist,histNotif );
@@ -3491,6 +3575,8 @@ else {
 }
 if (configSys.DEBUG) Serial.println("valeur xl = "+String(xl));
 _maxZones=xl;
+// limite le nombre de zones message à la taille des tableaux (MAX zones au total)
+if (hardConfig.maxZonesMsg > MAX-xl) hardConfig.maxZonesMsg = MAX-xl;
 
 _maxDisplayMsg=hardConfig.maxDisplay-xl*hardConfig.zoneTime;
 Serial.println("Display dispo pour notif : "+String(_maxDisplayMsg));
@@ -3523,7 +3609,8 @@ if (_maxDisplayMsg > 0 && hardConfig.maxZonesMsg>0) {
 if (hardConfig.perso) {
   Serial.println("mode perso");
   for (int i=0;i<MAX;i++) {
-    Zones[i]=hardConfig.ZP[i];
+    // index de zone invalide -> ordre par defaut
+    Zones[i]=(hardConfig.ZP[i] < MAX) ? hardConfig.ZP[i] : i;
      Serial.println("zones perso "+String(Zones[i]));
   }
 }
@@ -3649,12 +3736,8 @@ void loop() {
   //webSocket.loop();  // ecoute websocket
   ArduinoOTA.handle(); // ecoute OTA
 
-if (ntpOK) {
-    if (timeClient.update() && (_lastSynchro > _refTime))
-    {
-    _lastSynchro=now();
-    }
-}
+  // synchro NTP recue en tache de fond ?
+  handleTimeSync();
   //MDNS.update();
 
   //tmpo
@@ -3858,11 +3941,15 @@ if (configSys.broker) {
           }
     }
 
-    // Alarme
+    // Alarme ( une seule fois par minute programmée )
+    static time_t lastAlarm = 0;
     if (configSys.REV) {
       if (hour()==configSys.timeREV[0]) {
         if (minute()==configSys.timeREV[1]) {
-          if (second() <5 && second() >0 ) {  alarme(); }
+          if (second() <5 && second() >0 && now() - lastAlarm > 60) {
+            lastAlarm = now();
+            alarme();
+          }
         }
       }
     }
