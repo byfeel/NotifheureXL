@@ -10,16 +10,16 @@
 #define _VERSION "1.1.2"
 #define _HARDWARE "NotifheureXL"
 #define _VINTERFACE ""
-const String espType="ESP8266";
 //**************************
 // Variable pour bibliotheque MQTT
 #define MQTT_MAX_PACKET_SIZE 1024
 // Bibliotheque à inclure
 //********** eeprom / SPIFFS
 #include <EEPROM.h>
-//#include <FS.h>   //Include SPIFFS
-// Plus compatible avec SPIFFS
-#include "LittleFS.h"
+// LittleFS + differences ESP8266 / ESP32 ( wifi , serveur web , mDNS , NTP ... )
+#include "pins.h"       // brochage selon la carte
+#include "platform.h"
+const String espType=ESP_TYPE;
 //*************************
 // matrix
 #include <MD_MAX72xx.h>
@@ -34,28 +34,22 @@ const String espType="ESP8266";
 #include "extAscii_ParolaFont.h"
 // bibliotheque JSON
 #include <ArduinoJson.h>
-//NTP : client SNTP natif ESP8266 ( configTime ) + fuseau POSIX ( heure ete/hiver auto )
-#include <coredecls.h>   // settimeofday_cb
+//NTP : client SNTP natif ( configTime ) + fuseau POSIX ( heure ete/hiver auto )
 #include "tz_db.h"       // table fuseaux IANA -> regle POSIX
 #include <TimeLib.h>
 //#include <Timezone.h> 
-//#include <ESP8266WiFi.h>
 #include <WiFiUdp.h>
 #include <ArduinoOTA.h>
 // wifimanager - Network
-#include <ESP8266WebServer.h>
-//#include <WebSocketsServer.h>
 #include <WiFiManager.h>
-#include <ESP8266mDNS.h>
-#include <ESP8266HTTPClient.h>
 #include <PubSubClient.h>  //mqtt
 //*************************
 // Options
 //*************************
 // bibliotheque temperature
-#include <DHTesp.h>
+// capteur de temperature ( DHT ou DS18B20 ) : voir include/pins.h
+#include "home_sensor.h"
 // Bibliotheque dfplayer ( mp3 )
-#include "SoftwareSerial.h"    // pour les communications series avec le DFplayer
 #include "DFRobotDFPlayerMini.h"  // bibliotheque pour le DFPlayer
 // bibliotheque RTTTL pour jouer les melodies
 #include <NonBlockingRtttl.h>
@@ -84,21 +78,10 @@ const char* www_password = "notif";
 //#define HARDWARE_TYPE MD_MAX72XX::PAROLA_HW    //***
 #define HARDWARE_TYPE MD_MAX72XX::ICSTATION_HW //***
 // ***************************************************
-// Branchement des matrices
-#define CLK_PIN   14  // SCK (D5 wemos D1R1 ou mini )
-#define DATA_PIN  13  // MOSI ( D7 wemos D1R1 ou mini )
-#define CS_PIN    15  // SS ou CS ( D10 sur D1R1  ou D8 sur Mini )
-//define CS_PIN    12  // SS ( D10 sur D1R1  ou D6  sur Mini )  ---- Pour NOtifheure 1
-// si modif CS_PÏN modifier AUDIOPINRX 15 !!!!!
-// Pour info ancienne version NotifHeure
-//#define CLK_PIN   14
-//#define DATA_PIN  13
-//#define CS_PIN    12
-//************************************
-// Options notif visuelle Si installé
-//************************************
-// PIN Notif visuel ( led , neopixel ou relais )
-#define LEDPIN 5    // Sortie dédié notification lumineuse
+// ***************************************************
+// Brochage ( ESP8266 et ESP32 ) : voir include/pins.h
+// ***************************************************
+
 //************************
 //option NeoPixel
 // Nombre de led si Ring ou strip neopixel en place
@@ -107,31 +90,6 @@ const char* www_password = "notif";
 //   NEO_GRB     Pixels are wired for GRB bitstream (La plupart des produit neopixel vendu)
 //   NEO_GRBW    Pixels are wired for GRBW bitstream (Si vous avez un neopixel avec Blanc en plus LED RGB + Blanc )
 //   NEO_RGB     Pixels are wired for RGB bitstream (v1 FLORA pixels, not v2) _ Plus rare d'en trouver
-//**************************************
-// Notification sonore
-// *************************************
-// PIN AUDIO ( AUDIOPINTX = MP3PLAYER TX ou Sortie HP / Buzzer ou sortie RElais ou sortie Digital)
-#define AUDIOPINTX 4    // Sortie principale pour Audio
-// Si DFPLAYER MP3
-// PINAUDIORX : uniquement our MP3player
-// PIN qui serviront pour la communication série sur le module ESP
-#define AUDIOPINRX 12   // Entree pour DFP audio uniquement
-//#define AUDIOPINRX 15   // Inversé Entree pour DFP audio uniquement  si CS_PIN sur 12
-
-// *******************
-// Autres PIN utilisés
-// *******************
-// Même si options pas installés , laisser les valeurs par défaut - Auto détection
-// *** PIN ******
-// ***************
-// PIN DHT
-#define dhtpin 16 // GPIO16  egale a D2 sur WEMOS D1R1  ou D0 pour mini ( a verifier selon esp )
-// Entree analogique pour auto luminosité
-// PIN Analogique pour photocell
-#define PINAUTO_LUM A0
-//Boutons
-#define PIN_BTN1 2
-#define PIN_BTN2 0
 // ************************
 // *********** FIN PIN ****
 // ************************
@@ -149,9 +107,6 @@ const char* www_password = "notif";
 // ********** DHT ***************
 // Detection auto si presence DHT
 // ne pas modifier , sauf si Auto ne fonctionne pas
-#define DHTTYPE DHTesp::AUTO_DETECT
-//#define DHTTYPE DHTesp::DHT11  // si DHT11
-//#define DHTTYPE DHTesp::DHT12  // si DHT12
 
 //***************************
 // Valeur par defaut config :
@@ -385,18 +340,18 @@ MD_Parola P = MD_Parola(HARDWARE_TYPE, CS_PIN, MAX_DEVICES);
 Adafruit_NeoPixel ring(LED_COUNT, LEDPIN, NEOTYPELED + NEO_KHZ800);
 
 // init audio
-SoftwareSerial mySoftwareSerial(AUDIOPINTX,AUDIOPINRX); //  Tx,RX ( Dfplayer )
+// liaison serie DFPlayer ( mySoftwareSerial , audioSerialBegin ) : voir include/platform.h
 DFRobotDFPlayerMini myDFPlayer;  // init player
 
 
 //  boutons
-ClickButton bouton1(PIN_BTN1, LOW, CLICKBTN_PULLUP);
-ClickButton bouton2(PIN_BTN2, LOW, CLICKBTN_PULLUP);
-//ClickButton bouton2(PINbouton2, LOW, CLICKBTN_PULLUP);
+// créés dans setup uniquement si OPT_BOUTONS ( le constructeur configure la broche )
+ClickButton *bouton1 = nullptr;
+ClickButton *bouton2 = nullptr;
 
 // init dht
-DHTesp dht;
 float humidity=0;
+bool _hum=false;      // humidité mesurée par le capteur ( pas sur DS18B20 )
 float temperature=0;
 float heatIndex=0;
 float dewPoint=0;
@@ -587,7 +542,7 @@ textEffect_t  effect[] =
 
 
 //** service WEB
-ESP8266WebServer server(80);         // serveur WEB sur port 80
+WebServerType server(80);         // serveur WEB sur port 80
 //WebSocketsServer webSocket = WebSocketsServer(81);
 
 //*****************************************
@@ -1179,7 +1134,7 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
   docConfig["CHANNEL"] = WiFi.channel();
   docConfig["BSSID"] =WiFi.BSSIDstr();
   docConfig["IP"] =WiFi.localIP().toString();
-  docConfig["HOSTNAME"] = WiFi.hostname();
+  docConfig["HOSTNAME"] = platformGetHostname();
   docConfig["MDNS"]=mdnsName+".local";
   docConfig["DNS"] = WiFi.dnsIP().toString();
   docConfig["DNS2"] =  WiFi.dnsIP(1).toString();
@@ -1213,7 +1168,13 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
   docConfig["PER"]=per;
   docConfig["STAMPDHT"]=stamp_DHT;
   docConfig["DHTMODEL"]=Modele;
-  docConfig["DHTSTATUS"]= dht.getStatusString();
+  docConfig["DHTSTATUS"]= homeStatus();
+  // options materiel installées ( include/pins.h )
+  docConfig["OPT_SORTIE"]= (bool)OPT_SORTIE;
+  docConfig["OPT_AUDIO"]= (bool)OPT_AUDIO;
+  docConfig["OPT_HOME"]= (bool)OPT_HOME;
+  docConfig["OPT_PHOTOCELL"]= (bool)OPT_PHOTOCELL;
+  docConfig["OPT_BOUTONS"]= (bool)OPT_BOUTONS;
   docConfig["OFT"]=config.offsetT;
   docConfig["OFH"]=config.offsetH;
 //minuteur
@@ -1309,14 +1270,14 @@ void saveConfigSys(const char *fileconfig,String json) {
    f.close();
 }
 
-//// Mesure DHT
+//// Mesure capteur de temperature ( theme HOME )
 void GetTemp() {
-  int ModelDHT;
-    temperature = dht.getTemperature() + configSys.offsetT;
-    humidity= dht.getHumidity() + configSys.offsetH;
-
-  if (isnan(humidity) || isnan(temperature)) {
+  float t,h;
+  bool ok = homeRead(t,h);
+  Modele = homeModel();
+  if (!ok) {
     _dht=false;
+    _hum=false;
     temperature = 0;
     humidity= 0;
     heatIndex = 0;
@@ -1325,27 +1286,25 @@ void GetTemp() {
   }
   else {
     _dht=true;
-    ModelDHT=dht.getModel();
-    heatIndex = dht.computeHeatIndex(temperature, humidity, false);
-    dewPoint = dht.computeDewPoint(temperature,humidity,false);
-    per = dht.computePerception(temperature, humidity,true);
+    temperature = t + configSys.offsetT;
+    _hum = !isnan(h);
+    if (_hum) {
+      humidity = h + configSys.offsetH;
+      heatIndex = dht.computeHeatIndex(temperature, humidity, false);
+      dewPoint = dht.computeDewPoint(temperature,humidity,false);
+      per = dht.computePerception(temperature, humidity,true);
+    } else {
+      // capteur sans humidité ( DS18B20 )
+      humidity = 0;
+      heatIndex = temperature;
+      dewPoint = 0;
+      per = 0;
+    }
     stamp_DHT=now();
   }
 
-   // Mise a jour des valeurs dht dans JSON
-    //DHTsensor
-
-    switch(ModelDHT) {
-      case 1 : Modele="DHT11";
-      break;
-      case 2 : Modele="DHT22";
-      break;
-      default : Modele="Inconnu";
-      break;
-    }
-
   if (configSys.DEBUG) {
-      Serial.println("Valeur Sensor DHT :"+String(_dht));
+      Serial.println("Capteur "+Modele+" :"+String(_dht));
        Serial.println(" T:" + String(temperature) + "°C  H:" + String(humidity) + "%  I:" + String(heatIndex) + " D:" + String(dewPoint) + "  et per :"+ String(per));
   }
 }
@@ -1374,7 +1333,7 @@ switch (hardConfig.typeAudio) {
         break;
       case 2: // MP3 player
       {
-       mySoftwareSerial.begin(9600);
+       audioSerialBegin();
        int vol;
         if (action=='P') {
           vol=floor(notifAudio.volume*30/100);
@@ -1874,7 +1833,7 @@ void ToBox(char *Url,byte numero=0) {
 
 int readPhotocell() {
   int sensorValue;
-  sensorValue = analogRead(0); // read analog input pin 0
+  sensorValue = platformAnalogRead(PINAUTO_LUM); // entree analogique ramenee sur 0-1023
   // inversion valeur sombre=0 et tres lumineur=1023
   //sensorValue = 1023 - sensorValue;
   // apres inversion 1023 signifie led au max ( sombre )
@@ -2185,7 +2144,7 @@ String setConfig(String key,String value) {
         if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg=2;
         if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg=2;
         if (key=="clic") {optionsSplit(configSys.clic,value,',',ARRAY_LEN(configSys.clic));upCfg=1;}
-        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,3);upCfg=2;}
+        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 3 : 0));upCfg=2;}
         if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg=1;}
         if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg=1;}
         if (key=="color") {optionsNum(&configSys.fxcolor,value,0,7);upCfg=1;}
@@ -2193,7 +2152,7 @@ String setConfig(String key,String value) {
         if (key=="fxal") {optionsNum(&configSys.fxAL,value,0,5);upCfg=1;}
         if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,30);upCfg=1;}
         if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,30);upCfg=1;}
-        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,4);upCfg=2;}
+        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg=2;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
           upCfg=2;
@@ -2294,6 +2253,7 @@ if (upCfg>0) {
       //  saveConfigSys(fileconfig,rep);
         if (configSys.DEBUG) debugEeprom(false);
         hardConfig.setup=true;
+        applyHardwareOptions();   // options non installées toujours a "absent"
         if (hardConfig.XL && hardConfig.zoneTime*2 > hardConfig.maxDisplay) verif=false;
         if (!hardConfig.XL && hardConfig.zoneTime > hardConfig.maxDisplay) verif=false;
         if (verif) {
@@ -2604,7 +2564,7 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
 void wifiReset() {
   WiFiManager wifiManager;
   wifiManager.resetSettings();
-  ESP.eraseConfig(); 
+  platformEraseWifi();
   delay(1000);
   //ESP.restart();
 }
@@ -2642,7 +2602,7 @@ if(!wifiManager.autoConnect("AP-NotifXL")) {
           P.print("erreur AP");
             delay(200);
             //reset and try again, or maybe put it to deep sleep
-            ESP.reset();
+            platformRestart();
             delay(200);
       }
 
@@ -2705,16 +2665,16 @@ time_t localEpoch() {
   return loc;
 }
 
-// callback SDK : appelé a chaque mise a l'heure ( pas de traitement long ici )
-void onTimeSync(bool from_sntp) {
-  if (from_sntp) ntpSyncEvent=true;
+// callback SDK : appelé a chaque synchro SNTP reussie ( pas de traitement long ici )
+void onTimeSync() {
+  ntpSyncEvent=true;
 }
 
 // demarre ( ou relance ) la synchro SNTP avec le fuseau configuré
 void startNTP() {
   char rule[64];
   tzRule(rule,sizeof(rule));
-  configTime(rule,configSys.NTPSERVER);
+  platformConfigTime(rule,configSys.NTPSERVER);
   setSyncProvider(localEpoch);   // TimeLib relit l'horloge systeme ...
   setSyncInterval(60);           // ... toutes les 60 s ( plus de derive )
   if (configSys.DEBUG) Serial.println("NTP : "+String(configSys.NTPSERVER)+" - fuseau "+String(hardConfig.TZname)+" -> "+String(rule));
@@ -2757,6 +2717,7 @@ void Led_out() {
   switch (hardConfig.typeLED) {
     case 1 : // Led interne
     {
+    platformPwmInit();   // plage PWM 0-1024 ( utilisée par cmdLED )
     pinMode(LEDPIN,OUTPUT);
     digitalWrite(LEDPIN,!configSys.LED);
     }
@@ -2922,7 +2883,7 @@ void MQTTsend() {
  
   if (_dht) {
   docMqtt["temperature"] = (String)temperature;
-  docMqtt["humidity"]= (String)humidity;
+  if (_hum) docMqtt["humidity"]= (String)humidity;
   }
   docMqtt["rssi"] = String(WiFi.RSSI());
   docMqtt["up"] = uptostring(now()-_startTime);
@@ -3091,6 +3052,7 @@ void MQTTconfig() {
       t.toCharArray(topicN,buf);
       MQTTclient.publish(topicN, buffer,true);
 //    Humidity
+      if (_hum) {
       docMqtt["name"] =nomHA+"_H";
       docMqtt["device_class"] ="humidity";
       docMqtt["val_tpl"] ="{{ value_json.humidity}}";
@@ -3100,6 +3062,7 @@ void MQTTconfig() {
       t=tt+"/humidity/config";
       t.toCharArray(topicN,buf);
       MQTTclient.publish(topicN, buffer,true);
+      }
       }
     // sensor text
      docMqtt.clear();
@@ -3326,6 +3289,13 @@ boolean MQTTconnect() {
  ******************************/
 // ****************************
 
+// force a "absent" les options non installées ( include/pins.h )
+void applyHardwareOptions() {
+  if (!OPT_SORTIE) hardConfig.typeLED=0;
+  if (!OPT_AUDIO) hardConfig.typeAudio=0;
+  if (!OPT_BOUTONS) { hardConfig.btn1=false; hardConfig.btn2=false; }
+}
+
 void setup() {
   // serial monitor pour debug
  Serial.begin(9600);
@@ -3333,6 +3303,8 @@ void setup() {
  String infoSys="OK";
  // Eeprom lecture config
  readEConfig();
+ // options absentes ( include/pins.h ) : ignorées quel que soit le reglage enregistré
+ applyHardwareOptions();
  // ******************** init screen --- Start
 
 
@@ -3340,8 +3312,10 @@ void setup() {
  infoSetup(0,"Start ...");
 
  // ******************* chargement donnée systémes
- // init spiffs
- LittleFS.begin();
+ // init systeme de fichiers
+ if (!platformFSBegin()) Serial.println("Erreur montage LittleFS");
+ // dossier des fichiers de config ( pas toujours créé automatiquement sur ESP32 )
+ if (!LittleFS.exists("/config")) LittleFS.mkdir("/config");
    // lecture fichier json dans memoire SPIFFS
    loadConfigSys(fileconfig, configSys);
    if (hardConfig.setup) _pagehtml="index.html";
@@ -3355,23 +3329,18 @@ void setup() {
    Led_out();
  //****************** Etpae 5 ** Reseau WIFI
  infoSetup(3," 5");
-// Connexion WIFI
-  wifiMan();
-//MakeName - creation hostname wifi
-// Set Hostname.
-chipID = ESP.getChipId();
+//MakeName - creation hostname wifi ( avant la connexion pour etre transmis au DHCP )
+chipID = platformChipId();
     mdnsName=hardConfig.nom;
     mdnsName +=configSys.hostName;
-    //************** Services MDNS
     mdnsName.toLowerCase();
-    serverMDNS(mdnsName);
-
    // hostname wifi
       idNotif=String(chipID, HEX);
       networkName = mdnsName;
-      // hostname +=configSys.hostName;
       networkName +="-"+idNotif;
-      WiFi.hostname(networkName.c_str());
+      platformSetHostname(networkName.c_str());
+// Connexion WIFI
+  wifiMan();
 
    // preparation topic
    String l;
@@ -3386,21 +3355,13 @@ infoSetup(3," 4");
 if (configSys.DEBUG) {
 Serial.println(" Version Matrice : "+String(HARDWARE_TYPE)+" test FC16 "+String(MD_MAX72XX::FC16_HW) );
 Serial.println(msgDebug);
- //info SPIFFS
- FSInfo fsInfo;
-// info fs
-LittleFS.info(fsInfo);
-//fsInfo.totalBytes
-float total=(fsInfo.totalBytes/1024);
-Serial.println("info totalbytes : "+String(total));
-Serial.println("info usedbytes : "+String(fsInfo.usedBytes));
-Serial.println("info blocksize : "+String(fsInfo.blockSize));
-Serial.println("info pagesize: "+String(fsInfo.pageSize));
-Serial.println("info maxOpenFiles : "+String(fsInfo.maxOpenFiles));
-Serial.println("info maxPathLength : "+String(fsInfo.maxPathLength));
+ //info systeme de fichiers
+size_t fsTotal,fsUsed;
+platformFSInfo(fsTotal,fsUsed);
+Serial.println("info totalbytes : "+String(fsTotal/1024)+" ko");
+Serial.println("info usedbytes : "+String(fsUsed));
 }
 //************** Services MDNS
-mdnsName.toLowerCase();
 serverMDNS(mdnsName);
  // Serveur OTA
 Ota(networkName);
@@ -3477,16 +3438,15 @@ server.onNotFound([]() {
     case 2 : // MP3PLAYER
     {
 
-      // serial softawre (pour player )
-     mySoftwareSerial.begin(9600);
-     if (!myDFPlayer.begin(mySoftwareSerial,false)) {  //Utilisation de  softwareSerial pour communiquer
-
+      // liaison serie (pour player )
+     audioSerialBegin();
+     if (!myDFPlayer.begin(mySoftwareSerial,false)) {  //Utilisation de la liaison serie pour communiquer
      Serial.println("Pb communication:");
      Serial.println("1.SVP verifier connexion serie!");
      Serial.println("2.SVP verifier SDcard !");
-     while(true){
-          delay(0); // Code to compatible with ESP8266 watch dog.
-        }
+     // on continue sans audio ( horloge , OTA et interface web restent disponibles )
+     hardConfig.typeAudio=0;
+     break;
      }
       //Serial.println("DFPlayer Mini En ligne.");
       myDFPlayer.setTimeOut(500); // Définit un temps de time out sur la communication série à 500 ms
@@ -3506,25 +3466,27 @@ server.onNotFound([]() {
     }
     break;
   }
-  //*************dHT
-  // init options
-  // Initialize temperature sensor
-   int pin(dhtpin);
-   dht.setup(pin,DHTTYPE);
+  //************* capteur temperature ( theme HOME )
+   homeBegin();
    delay(200);
+  //************* boutons
+   if (OPT_BOUTONS) {
+     bouton1 = new ClickButton(PIN_BTN1, LOW, CLICKBTN_PULLUP);
+     bouton2 = new ClickButton(PIN_BTN2, LOW, CLICKBTN_PULLUP);
+   }
 
    //init variable Audio
    notifAudio={0,_MP3START,VOLUME,zoneMsg,false};
 
-   // test photocell
-   _photocell=isPhotocell();
+   // test photocell ( uniquement si option installée )
+   _photocell = OPT_PHOTOCELL ? isPhotocell() : false;
    if (configSys.DEBUG) Serial.println("presence photocell : "+String(_photocell));
    if  (!_photocell) configSys.LUM=false;
    //***************** Etape 2  *******
    //  TIME
      infoSetup(3," 2");
  // recuperation info temps ( SNTP natif , fuseau avec heure ete/hiver )
-  settimeofday_cb(onTimeSync);
+  platformTimeSyncCallback(onTimeSync);
   startNTP();
    bool s=true;
    String MsgInfo;
@@ -3761,7 +3723,7 @@ void loop() {
         }
     }
      //ddht
-     if (configSys.DHT && configSys.HOR) {
+     if (configSys.DHT && configSys.HOR && _dht) {
      if (millis() - lastTimePrintDHT >= (configSys.tempDDHT*60*1000))
       {
         lastTimePrintDHT = millis();
@@ -3770,23 +3732,23 @@ void loop() {
      }
 
      // ***********  Gestion bouton
-   if (hardConfig.btn1) {
+   if (hardConfig.btn1 && bouton1) {
      // etat bouton
-      bouton1.Update();
+      bouton1->Update();
       // Sauvegarde de la valeur dans la variable click
-     if (bouton1.clicks != 0) {
-       clic = bouton1.clicks;
+     if (bouton1->clicks != 0) {
+       clic = bouton1->clicks;
         if (configSys.DEBUG) Serial.println("Valeur bouton 1 ="+String(configSys.btn1)+" , Valeur du clic ="+String(clic));
      BoutonAction(1,clic);
      clic=0;
      }
    }
-   if (hardConfig.btn2) {
+   if (hardConfig.btn2 && bouton2) {
      // etat bouton
-      bouton2.Update();
+      bouton2->Update();
       // Sauvegarde de la valeur dans la variable click
-     if (bouton2.clicks != 0) {
-       clic = bouton2.clicks;
+     if (bouton2->clicks != 0) {
+       clic = bouton2->clicks;
         if (configSys.DEBUG) Serial.println("Valeur bouton 2 ="+String(configSys.btn2)+" , Valeur du clic ="+String(clic));
      BoutonAction(2,clic);
      clic=0;
