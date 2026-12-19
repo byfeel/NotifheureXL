@@ -8,6 +8,10 @@
 Version 2.0.3
 ******************************
 * Interface 3.1.0 : indication d'une nouvelle version publiée sur GitHub ( désactivable , page Infos )
+* Correction : action Url en fin de minuteur et a l'alarme ( l'affichage des secondes changeait a la place )
+* Correction : réglages perdus si une requête /Config mélangeait parametrage et materiel
+* Correction : numéro de mélodie inexistant
+* Documentation de l'API HTTP et MQTT
 
 ******************************
 Version 2.0.2

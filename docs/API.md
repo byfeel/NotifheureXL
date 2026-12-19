@@ -143,6 +143,8 @@ http://192.168.1.50/Options?SEC=false
 | `REV` | oui / non | active l'alarme |
 | `ALD` | 8 valeurs, voir ci-dessous | jours de l'alarme |
 
+Avec une zone horloge de 4 matrices, les secondes sont masquées dès qu'un minuteur tourne ou que l'alarme est active, faute de place. Elles ne reviennent pas toutes seules : renvoyez `SEC=true` ensuite.
+
 La réponse reprend l'option modifiée, par exemple `SEC:0`. `No Options` signifie que l'option est inconnue **ou qu'elle avait déjà cette valeur**.
 
 `ALD` contient 8 valeurs `true` ou `false`, avec une virgule après chacune, **y compris la dernière**. La première est inutilisée, puis viennent dimanche, lundi, jusqu'à samedi. Du lundi au vendredi :
@@ -201,7 +203,7 @@ Ces réglages sont ceux de la page **Réglages** (⚙️). Ils sont enregistrés
 curl -u admin:MOTDEPASSE "http://192.168.1.50/Config" --data-urlencode "altext=Debout !" --data "speed=30"
 ```
 
-> ⚠️ **Ne mélangez pas les réglages de l'onglet Paramétrage et ceux de l'onglet Matériel dans une même requête** : une partie serait perdue. Faites deux requêtes, et laissez le Notifheure redémarrer après celle de l'onglet Matériel.
+Une même requête peut modifier plusieurs réglages des deux onglets. Le Notifheure redémarre si l'un d'eux appartient à l'onglet Matériel.
 
 ### Onglet Paramétrage
 
@@ -259,7 +261,7 @@ Après un changement de serveur, d'utilisateur ou de port, redémarrez le Notifh
 | `url1`, `url2`, `url3` | 129 caractères au plus | adresses des actions. `N/A` pour effacer |
 | `urlbox` | 129 caractères au plus | adresse appelée à chaque changement d'état |
 | `data1`, `data2`, `data3`, `dataupd` | JSON, 99 caractères au plus | données envoyées en POST |
-| `action` | 2 nombres, ex. `8,9,` | action en fin de minuteur, puis à l'alarme : `0` aucune, `8`, `9`, `10` pour les adresses 1, 2 et 3 |
+| `action` | 2 nombres, ex. `1,2,` | action en fin de minuteur, puis à l'alarme : `0` aucune, `1`, `2`, `3` pour les adresses 1, 2 et 3 |
 
 Les virgules finales de `clic` et `action` sont obligatoires.
 

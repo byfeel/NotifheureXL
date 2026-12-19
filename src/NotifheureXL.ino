@@ -182,6 +182,7 @@ const char* buzMusic[] = {
   "GoodBad:d=4,o=5,b=56:32p,32a#,32d#6,32a#,32d#6,8a#.,16f#.,16g#.,d#,32a#,32d#6,32a#,32d#6,8a#.,16f#.,16g#.,c#6,32a#,32d#6,32a#,32d#6,8a#.,16f#.,32f.,32d#.,c#,32a#,32d#6,32a#,32d#6,8a#.,16g#.,d#",
   "BackToTh:d=4,o=6,b=180:2c,8b5,8a5,b5,a5,g5,1a5,p,d,2c,8b5,8a5,b5,a5,g5,1a5"
 };
+#define NB_MUSIC (ARRAY_LEN(buzMusic)-1)   // numero de la derniere melodie ( 0 = aucune )
 
 //***************************************
 
@@ -388,7 +389,12 @@ uint8_t zoneXL_L,zoneXL_H,zoneTime,zoneMsg;
 
 //variable sys
 byte upOpt=0;   // pour mise a jour options
-byte upCfg=0;   // pour mise a jour configs
+// modifications a enregistrer ( setConfig -> commitConfig ) , cumulables
+#define CFG_JSON   1    // config.json
+#define CFG_EEPROM 2    // materiel , redemarrage necessaire
+#define CFG_REBOOT 4
+#define CFG_RESET  8    // oubli du wifi
+byte upCfg=0;
 String msgDebug="";
 String _pagehtml="index.html";
 bool _photocell=false;

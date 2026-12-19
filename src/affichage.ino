@@ -398,7 +398,7 @@ String prepNotif(String key,String val) {
   }
   if (key=="NUM") {
     if (hardConfig.typeAudio==1) {
-            optionsNum(&notifAudio.fx,val,0,30);
+            optionsNum(&notifAudio.fx,val,0,NB_MUSIC);
 
           }
     else if (hardConfig.typeAudio==2) optionsNum(&notifAudio.piste,val,0,totalMP3);

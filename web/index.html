@@ -496,7 +496,7 @@ async function searchMdns(){
 
 /* ---------- REGLAGES ---------- */
 P["config"]={nav:"Paramétrage",html:()=>{
-  const tl=+S.TYPELED,ta=+S.TYPEAUDIO,c=S.btnclic||[0,0,0,0,0,0],act=S.ACTION||[0,0];
+  const tl=+S.TYPELED,ta=+S.TYPEAUDIO,c=S.btnclic||[0,0,0,0,0,0],act=(S.ACTION||[0,0]).map(v=>v>7?v-7:v);
   const fxd=["Aucun"].concat(FXLED.slice(0,nbFx(tl)));
   const btn=(n,o)=>`<section class="c"><h2>Bouton ${n}</h2>${["Simple clic","Double clic","Triple clic"].map((l,i)=>F.sel("clic"+(o+i),l,BTN_ACT,c[o+i])).join("")}</section>`;
   const json=(n,l,v)=>F.txt(n,l,v,' maxlength="100" data-json="1" placeholder="{}"');
