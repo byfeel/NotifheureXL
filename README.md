@@ -5,11 +5,18 @@
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-**Mise à jour vers la 2.0.3 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.1.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
 
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
+
+******************************
+Version 2.1.0
+******************************
+* Interface 3.2.0 multilingue : français , anglais , allemand , selon la langue du navigateur ou au choix par le drapeau
+* Dossier web/langues : un fichier par langue , avec un modèle pour en ajouter
+* Réglages : nouvel onglet Téléchargement ( mise à jour de l'interface , import de la configuration )
 
 ******************************
 Version 2.0.3

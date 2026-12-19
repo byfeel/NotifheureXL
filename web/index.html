@@ -231,7 +231,7 @@ async function opt(o,quiet){
   catch(e){toast(T("Erreur de communication"))}
 }
 async function waitReboot(msg){
-  $("wait").style.display="flex";$("waitTxt").innerHTML=esc(T(msg||"Redémarrage du Notifheure..."))+"<br><span class=mu>"+T("la page se rechargera automatiquement")+"</span>";
+  $("wait").style.display="flex";$("waitTxt").innerHTML=esc(T(msg||N("Redémarrage du Notifheure...")))+"<br><span class=mu>"+T("la page se rechargera automatiquement")+"</span>";
   await new Promise(r=>setTimeout(r,6000));
   for(let i=0;i<30;i++){try{await req("/getInfo",{timeout:3000});location.reload();return}catch(e){await new Promise(r=>setTimeout(r,3000))}}
   $("waitTxt").textContent=T("Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.");

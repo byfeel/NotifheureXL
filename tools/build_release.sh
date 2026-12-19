@@ -14,7 +14,8 @@ BOOT_APP0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partiti
 
 VER=$(sed -n 's/^#define _VERSION "\(.*\)"/\1/p' src/NotifheureXL.ino)
 OUT="release/$VER"
-rm -rf "$OUT" && mkdir -p "$OUT"
+mkdir -p "$OUT"
+rm -f "$OUT"/*.bin "$OUT"/*.html* "$OUT/SHA256SUMS.txt"   # garde TEXTE_RELEASE.md
 echo "== NotifheureXL $VER"
 
 # l'interface web : web/ + web/langues/ -> data/
@@ -38,5 +39,8 @@ cp "$B32/littlefs.bin" "$OUT/notifheureXL-$VER-esp32-littlefs.bin"
   0x1000 "$B32/bootloader.bin" 0x8000 "$B32/partitions.bin" 0xe000 "$BOOT_APP0" \
   0x10000 "$B32/firmware.bin" 0x330000 "$B32/littlefs.bin" >/dev/null
 
-(cd "$OUT" && shasum -a 256 *.bin > SHA256SUMS.txt)
+# interface seule , a envoyer par la page Téléchargement ou /Upload
+cp data/index.html.gz data/upload.html "$OUT/"
+
+(cd "$OUT" && shasum -a 256 *.bin *.html* > SHA256SUMS.txt)
 ls -l "$OUT"

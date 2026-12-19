@@ -1,6 +1,6 @@
 # Piloter le Notifheure XL : API HTTP et MQTT
 
-Ce document liste les commandes pour envoyer une notification, changer l'affichage ou régler le Notifheure depuis une box domotique, un script ou Home Assistant. Il correspond à la version **2.0.3**.
+Ce document liste les commandes pour envoyer une notification, changer l'affichage ou régler le Notifheure depuis une box domotique, un script ou Home Assistant. Il correspond à la version **2.1.0**.
 
 Dans les exemples, remplacez `192.168.1.50` par l'adresse de votre Notifheure (page **Infos**).
 

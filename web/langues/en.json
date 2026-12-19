@@ -415,6 +415,7 @@
     "Envoi en cours...": "Sending...",
     "Fichier enregistré": "File saved",
     "Choisir un fichier": "Choose a file",
-    "Aucun fichier choisi": "No file chosen"
+    "Aucun fichier choisi": "No file chosen",
+    "Redémarrage du Notifheure...": "Restarting the Notifheure..."
   }
 }

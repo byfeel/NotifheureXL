@@ -22,13 +22,27 @@ document.body.insertAdjacentHTML("beforeend",`
 <li><b>${T("Configuration")}</b> ( .json ) : ${T("remplace la configuration, puis le Notifheure redémarre.")}</li>
 <li><b>${T("Interface web")}</b> ( index.html.gz, upload.html, favicon.ico ) : ${T("sans redémarrage, la configuration est gardée.")}</li>
 </ul>
-<form method="post" enctype="multipart/form-data">
+<form id="u" method="post" enctype="multipart/form-data">
 <label><input type="file" name="file" id="f" accept=".json,.gz,.html,.ico,.png"><b>${T("Choisir un fichier")}</b><span id="n"></span></label>
 <button id="b">${T("Envoyer")}</button>
 </form>
+<p id="r" role="status"></p>
 <p><a href="/">${T("Retour")}</a></p>`);
 // bouton du navigateur remplacé : il s'affiche dans la langue du systeme
 const f=document.getElementById("f"),nom=()=>{const x=f.files[0];document.getElementById("n").textContent=x?x.name:T("Aucun fichier choisi");document.getElementById("b").disabled=!x};
+// envoi par la page : le resultat s'affiche dans la langue choisie
+const u=document.getElementById("u"),r=document.getElementById("r"),attend=ms=>new Promise(x=>setTimeout(x,ms));
+u.onsubmit=async ev=>{
+  ev.preventDefault();const b=document.getElementById("b"),cfg=/\.json$/i.test(f.files[0].name);
+  const d=new FormData(u);b.disabled=true;r.textContent=T("Envoi en cours...");
+  let x;try{x=await fetch("/Upload",{method:"POST",body:d})}catch(e){}
+  if(x&&x.status===401){b.disabled=false;u.submit();return} // mot de passe redemandé par le navigateur
+  if(!x||!x.ok){r.textContent=T("Erreur d'envoi");nom();return}
+  if(!cfg){r.textContent=T("Fichier enregistré");u.reset();nom();return}
+  r.textContent=T("Redémarrage du Notifheure...");await attend(6000);
+  for(let i=0;i<30;i++){const c=new AbortController();setTimeout(()=>c.abort(),3000);try{if((await fetch("/getInfo",{cache:"no-store",signal:c.signal})).ok){location.href="/";return}}catch(e){}await attend(3000)}
+  r.textContent=T("Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.");
+};
 f.onchange=nom;addEventListener("pageshow",nom);nom();
 </script>
 </body>

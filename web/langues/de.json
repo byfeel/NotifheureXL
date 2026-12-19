@@ -415,6 +415,7 @@
     "OK - Le Notifheure REBOOT -": "OK - Die Notifheure startet NEU -",
     "Retour": "Zurück",
     "Choisir un fichier": "Datei auswählen",
-    "Aucun fichier choisi": "Keine Datei ausgewählt"
+    "Aucun fichier choisi": "Keine Datei ausgewählt",
+    "Redémarrage du Notifheure...": "Die Notifheure wird neu gestartet..."
   }
 }

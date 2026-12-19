@@ -10,7 +10,7 @@
 <script>
 "use strict";
 // textes et choix de la langue : comme web/index.html
-const LANGS={"fr":{"nom":"Français","locale":"fr-FR","drapeau":"<svg viewBox='0 0 3 2' preserveAspectRatio='none'><path fill='#0055A4' d='M0 0h1v2H0z'/><path fill='#fff' d='M1 0h1v2H1z'/><path fill='#EF4135' d='M2 0h1v2H2z'/><\/svg>","textes":{}},"en":{"nom":"English","locale":"en-GB","drapeau":"<svg viewBox='0 0 60 30' preserveAspectRatio='none'><path fill='#012169' d='M0 0h60v30H0z'/><path stroke='#fff' stroke-width='6' d='M0 0l60 30M60 0L0 30'/><path stroke='#C8102E' stroke-width='2.5' d='M0 0l60 30M60 0L0 30'/><path stroke='#fff' stroke-width='10' d='M30 0v30M0 15h60'/><path stroke='#C8102E' stroke-width='6' d='M30 0v30M0 15h60'/><\/svg>","textes":{"Envoyer un fichier":"Send a file","Configuration":"Configuration","remplace la configuration, puis le Notifheure redémarre.":"replaces the configuration, then the Notifheure restarts.","Interface web":"Web interface","sans redémarrage, la configuration est gardée.":"no restart, the configuration is kept.","Choisir un fichier":"Choose a file","Envoyer":"Send","Retour":"Back","Aucun fichier choisi":"No file chosen"}},"de":{"nom":"Deutsch","locale":"de-DE","drapeau":"<svg viewBox='0 0 3 3' preserveAspectRatio='none'><path fill='#000' d='M0 0h3v1H0z'/><path fill='#D00' d='M0 1h3v1H0z'/><path fill='#FFCE00' d='M0 2h3v1H0z'/><\/svg>","textes":{"Envoyer un fichier":"Datei senden","Configuration":"Konfiguration","remplace la configuration, puis le Notifheure redémarre.":"ersetzt die Konfiguration, danach startet die Notifheure neu.","Interface web":"Weboberfläche","sans redémarrage, la configuration est gardée.":"ohne Neustart, die Konfiguration bleibt erhalten.","Choisir un fichier":"Datei auswählen","Envoyer":"Senden","Retour":"Zurück","Aucun fichier choisi":"Keine Datei ausgewählt"}}};
+const LANGS={"fr":{"nom":"Français","locale":"fr-FR","drapeau":"<svg viewBox='0 0 3 2' preserveAspectRatio='none'><path fill='#0055A4' d='M0 0h1v2H0z'/><path fill='#fff' d='M1 0h1v2H1z'/><path fill='#EF4135' d='M2 0h1v2H2z'/><\/svg>","textes":{}},"en":{"nom":"English","locale":"en-GB","drapeau":"<svg viewBox='0 0 60 30' preserveAspectRatio='none'><path fill='#012169' d='M0 0h60v30H0z'/><path stroke='#fff' stroke-width='6' d='M0 0l60 30M60 0L0 30'/><path stroke='#C8102E' stroke-width='2.5' d='M0 0l60 30M60 0L0 30'/><path stroke='#fff' stroke-width='10' d='M30 0v30M0 15h60'/><path stroke='#C8102E' stroke-width='6' d='M30 0v30M0 15h60'/><\/svg>","textes":{"Envoyer un fichier":"Send a file","Configuration":"Configuration","remplace la configuration, puis le Notifheure redémarre.":"replaces the configuration, then the Notifheure restarts.","Interface web":"Web interface","sans redémarrage, la configuration est gardée.":"no restart, the configuration is kept.","Choisir un fichier":"Choose a file","Envoyer":"Send","Retour":"Back","Aucun fichier choisi":"No file chosen","Envoi en cours...":"Sending...","Erreur d'envoi":"Sending failed","Fichier enregistré":"File saved","Redémarrage du Notifheure...":"Restarting the Notifheure...","Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.":"The Notifheure is not responding. Check its power supply and WiFi, then reload the page."}},"de":{"nom":"Deutsch","locale":"de-DE","drapeau":"<svg viewBox='0 0 3 3' preserveAspectRatio='none'><path fill='#000' d='M0 0h3v1H0z'/><path fill='#D00' d='M0 1h3v1H0z'/><path fill='#FFCE00' d='M0 2h3v1H0z'/><\/svg>","textes":{"Envoyer un fichier":"Datei senden","Configuration":"Konfiguration","remplace la configuration, puis le Notifheure redémarre.":"ersetzt die Konfiguration, danach startet die Notifheure neu.","Interface web":"Weboberfläche","sans redémarrage, la configuration est gardée.":"ohne Neustart, die Konfiguration bleibt erhalten.","Choisir un fichier":"Datei auswählen","Envoyer":"Senden","Retour":"Zurück","Aucun fichier choisi":"Keine Datei ausgewählt","Envoi en cours...":"Wird gesendet...","Erreur d'envoi":"Fehler beim Senden","Fichier enregistré":"Datei gespeichert","Redémarrage du Notifheure...":"Die Notifheure wird neu gestartet...","Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.":"Die Notifheure antwortet nicht. Prüfen Sie Stromversorgung und WLAN und laden Sie die Seite neu."}}};
 let lang="";try{lang=localStorage.getItem("lang")||""}catch(e){}
 if(!LANGS[lang])lang=String(navigator.language||"").toLowerCase().split("-")[0];
 if(!LANGS[lang])lang=LANGS.en?"en":"fr";
@@ -22,13 +22,27 @@ document.body.insertAdjacentHTML("beforeend",`
 <li><b>${T("Configuration")}</b> ( .json ) : ${T("remplace la configuration, puis le Notifheure redémarre.")}</li>
 <li><b>${T("Interface web")}</b> ( index.html.gz, upload.html, favicon.ico ) : ${T("sans redémarrage, la configuration est gardée.")}</li>
 </ul>
-<form method="post" enctype="multipart/form-data">
+<form id="u" method="post" enctype="multipart/form-data">
 <label><input type="file" name="file" id="f" accept=".json,.gz,.html,.ico,.png"><b>${T("Choisir un fichier")}</b><span id="n"></span></label>
 <button id="b">${T("Envoyer")}</button>
 </form>
+<p id="r" role="status"></p>
 <p><a href="/">${T("Retour")}</a></p>`);
 // bouton du navigateur remplacé : il s'affiche dans la langue du systeme
 const f=document.getElementById("f"),nom=()=>{const x=f.files[0];document.getElementById("n").textContent=x?x.name:T("Aucun fichier choisi");document.getElementById("b").disabled=!x};
+// envoi par la page : le resultat s'affiche dans la langue choisie
+const u=document.getElementById("u"),r=document.getElementById("r"),attend=ms=>new Promise(x=>setTimeout(x,ms));
+u.onsubmit=async ev=>{
+  ev.preventDefault();const b=document.getElementById("b"),cfg=/\.json$/i.test(f.files[0].name);
+  const d=new FormData(u);b.disabled=true;r.textContent=T("Envoi en cours...");
+  let x;try{x=await fetch("/Upload",{method:"POST",body:d})}catch(e){}
+  if(x&&x.status===401){b.disabled=false;u.submit();return} // mot de passe redemandé par le navigateur
+  if(!x||!x.ok){r.textContent=T("Erreur d'envoi");nom();return}
+  if(!cfg){r.textContent=T("Fichier enregistré");u.reset();nom();return}
+  r.textContent=T("Redémarrage du Notifheure...");await attend(6000);
+  for(let i=0;i<30;i++){const c=new AbortController();setTimeout(()=>c.abort(),3000);try{if((await fetch("/getInfo",{cache:"no-store",signal:c.signal})).ok){location.href="/";return}}catch(e){}await attend(3000)}
+  r.textContent=T("Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.");
+};
 f.onchange=nom;addEventListener("pageshow",nom);nom();
 </script>
 </body>
