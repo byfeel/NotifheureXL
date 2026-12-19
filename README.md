@@ -1,5 +1,10 @@
 # Notifheure XL
 
+[![Version en cours](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbyfeel%2FNotifheureXL%2Fmaster%2Fsrc%2FNotifheureXL.ino&search=%23define%20_VERSION%20%22(%5B%5E%22%5D%2B)%22&replace=%241&label=version%20en%20cours&color=blue)](https://github.com/byfeel/NotifheureXL/tree/master)
+[![Version validée](https://img.shields.io/github/v/release/byfeel/NotifheureXL?label=version%20valid%C3%A9e&color=brightgreen)](https://github.com/byfeel/NotifheureXL/releases/latest)
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
+
 **Mise à jour vers la 2.0.3 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
