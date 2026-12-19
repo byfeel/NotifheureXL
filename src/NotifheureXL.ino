@@ -7,7 +7,7 @@
 // *********  Byfeel 2019 ***********************
 // **********************************************
 #define ARDUINOJSON_USE_LONG_LONG 1
-#define _VERSION "1.1.2"
+#define _VERSION "2.0.0"
 #define _HARDWARE "NotifheureXL"
 #define _VINTERFACE ""
 //**************************
@@ -20,6 +20,9 @@
 #include "pins.h"       // brochage selon la carte
 #include "platform.h"
 const String espType=ESP_TYPE;
+// messages serie uniquement si DEBUG actif ( option de l'interface web )
+#define DBG(x)  do { if (configSys.DEBUG) Serial.println(x); } while(0)
+#define DBGN(x) do { if (configSys.DEBUG) Serial.print(x); } while(0)
 //*************************
 // matrix
 #include <MD_MAX72xx.h>
@@ -66,21 +69,9 @@ const char* www_password = "notif";
 
 //*************************************************************
 //**  Paramétre à ajuster en fonction de votre équipement *****
+//**  type de matrices , brochage et options materiel :   *****
+//**  voir include/pins.h                                  *****
 //*************************************************************
-
-//****************************************************
-// En fonction de vos matrices , si probléme         *
-// d'affichage ( inversé , effet miroir , etc .....) *
-// ***************************************************
-// matrix   - decocher selon config matrix    ********
-//#define HARDWARE_TYPE MD_MAX72XX::GENERIC_HW   //***
-//#define HARDWARE_TYPE MD_MAX72XX::FC16_HW        //***
-//#define HARDWARE_TYPE MD_MAX72XX::PAROLA_HW    //***
-#define HARDWARE_TYPE MD_MAX72XX::ICSTATION_HW //***
-// ***************************************************
-// ***************************************************
-// Brochage ( ESP8266 et ESP32 ) : voir include/pins.h
-// ***************************************************
 
 //************************
 //option NeoPixel
@@ -232,7 +223,10 @@ struct sHardConfig {
   bool btn2;
   int typeAudio;
   int typeLED;
+  byte matType;              // type de matrice ( MD_MAX72XX::moduleType_t ) , ajouté en 2.0.0
+  byte matMark;              // MAT_MARK si matType est valide
 };
+#define MAT_MARK 0xA5
 sHardConfig hardConfig;
 
 // software config  ( sauvegarde SPIFFS )
@@ -305,8 +299,8 @@ struct sConfigSys {
   int tempoAutoLum;
 };
 sConfigSys configSys;
-const size_t capacityMQTT = JSON_OBJECT_SIZE(4) + JSON_OBJECT_SIZE(10) + 300;
-const size_t capacityConfig = 4*JSON_ARRAY_SIZE(2) + JSON_ARRAY_SIZE(6) + 2*JSON_ARRAY_SIZE(8) + JSON_OBJECT_SIZE(110) + 3500;
+const size_t capacityMQTT = 1536;   // decouverte Home Assistant ( textes copiés dans le document )
+const size_t capacityConfig = 4*JSON_ARRAY_SIZE(2) + JSON_ARRAY_SIZE(6) + 2*JSON_ARRAY_SIZE(8) + JSON_OBJECT_SIZE(140) + 4000;
 const size_t capacityHisto =3*JSON_ARRAY_SIZE(10)  + JSON_OBJECT_SIZE(4) + 500;
 const char *fileconfig = "/config/config.json";  // fichier config
 const char *fileHist = "/config/Historique.json";  // fichier history
@@ -409,10 +403,26 @@ bool ntpOK;
 bool netOK;
 int netcode;
 bool checkntp=false;
+// sauvegardes differées ( limite l'usure de la flash )
+#define PASS_MASK "********"       // mot de passe MQTT masqué dans /getInfo
+bool configDirty=false;          // config.json a enregistrer
+uint32_t configDirtyAt=0;
+bool histoDirty=false;           // historique a enregistrer
+uint32_t histoDirtyAt=0;
+#define SAVE_CONFIG_DELAY 5000   // ms apres la derniere modification
+#define SAVE_HISTO_DELAY 30000
+// synchro NTP manuelle en cours ( non bloquante )
+bool manualSync=false;
+uint32_t manualSyncStart=0;
+// MQTT : topic de disponibilité ( online / offline )
+#define TOPIC_AVAIL "/availability"
+String availTopic;
 bool checknet=false;
 bool startSend=true;
 String  networkName;
 bool espreboot = false;
+bool uploadWeb = false;   // /Upload : fichier de l'interface web ( pas de reboot )
+bool otaReboot = false;   // fin de mise a jour OTA : redemarrage a faire
 
 
 // boutons
@@ -504,6 +514,22 @@ struct snotifAudio {
   bool state;
 };
 struct snotifAudio notifAudio;
+
+// effet LED en cours ( non bloquant , voir ledFxUpdate )
+struct sLedFx {
+  bool active;
+  byte fx;          // 2 flash , 3 fondu , 4 arc en ciel , 5 balayage , 6 remplissage , 7 chenillard
+  byte color;
+  int lum;          // intensité 0-100
+  int speed;        // ms entre deux etapes
+  int loops;        // nombre de repetitions
+  int loop;         // repetition en cours
+  int step;         // etape en cours
+  uint32_t last;    // millis() de la derniere etape
+  uint32_t hue;     // arc en ciel
+  int fade;         // arc en ciel
+};
+sLedFx ledFx = {false,0,0,0,0,0,0,0,0,0,0};
 //const struct snotifAudio audioBuz={};
 
 //******** fx *******
@@ -803,35 +829,35 @@ sprite[] =
 * * *lecture eeprom * * *
 *************************/
 void debugEeprom(bool rEp=true) {
-  Serial.println("taille structure EEPROM :"+String(sizeof(hardConfig)));
+  DBG("taille structure EEPROM :"+String(sizeof(hardConfig)));
   if (rEp) {
-    Serial.println("test lecture eeprom");
+    DBG("test lecture eeprom");
   EEPROM.begin(BUFFEEP);
   EEPROM.get( eeAddress, hardConfig);
   EEPROM.end();
-} else Serial.println("test lecture structure hardonfig");
-  Serial.println("************************************");
-  Serial.println("Configuration EEprom");
-  Serial.println("Magic Number constante :"+String(MAGICEP));
-  Serial.println("Magic Number = "+String( hardConfig.magic));
-  Serial.println("Version EEProm  = "+String( hardConfig.EPvers));
-  Serial.println("Mode XL  = "+String( hardConfig.XL));
-  Serial.println("Mode maxDisplay  = "  +String( hardConfig.maxDisplay));
-  Serial.println("Mode perso  = "+String( hardConfig.perso));
-  Serial.println("Mode zoneTime  = "+String( hardConfig.zoneTime));
-  Serial.println("Mode maxZonesMsg  = "+String( hardConfig.maxZonesMsg));
-  Serial.println("Mode Setup  = "+String( hardConfig.setup));
+} else DBG("test lecture structure hardonfig");
+  DBG("************************************");
+  DBG("Configuration EEprom");
+  DBG("Magic Number constante :"+String(MAGICEP));
+  DBG("Magic Number = "+String( hardConfig.magic));
+  DBG("Version EEProm  = "+String( hardConfig.EPvers));
+  DBG("Mode XL  = "+String( hardConfig.XL));
+  DBG("Mode maxDisplay  = "  +String( hardConfig.maxDisplay));
+  DBG("Mode perso  = "+String( hardConfig.perso));
+  DBG("Mode zoneTime  = "+String( hardConfig.zoneTime));
+  DBG("Mode maxZonesMsg  = "+String( hardConfig.maxZonesMsg));
+  DBG("Mode Setup  = "+String( hardConfig.setup));
   for (int i=0;i<MAX;i++) {
-    Serial.println("Mode ZP-"+String(i)+" = "+String(hardConfig.ZP[i]));
+    DBG("Mode ZP-"+String(i)+" = "+String(hardConfig.ZP[i]));
   }
-  Serial.println("Nom  = "+String(hardConfig.nom));
-  Serial.println("Nom TZ  = "+String(hardConfig.TZname));
-  Serial.println("offset TZ = "+String(hardConfig.Offset));
-  Serial.println("BTN1 = "+String(hardConfig.btn1));
-  Serial.println("BTN2 = "+String(hardConfig.btn2));
-  Serial.println("Type Audio = "+String(hardConfig.typeAudio));
-  Serial.println("Type LED = "+String(hardConfig.typeLED));
-  Serial.println("************************************");
+  DBG("Nom  = "+String(hardConfig.nom));
+  DBG("Nom TZ  = "+String(hardConfig.TZname));
+  DBG("offset TZ = "+String(hardConfig.Offset));
+  DBG("BTN1 = "+String(hardConfig.btn1));
+  DBG("BTN2 = "+String(hardConfig.btn2));
+  DBG("Type Audio = "+String(hardConfig.typeAudio));
+  DBG("Type LED = "+String(hardConfig.typeLED));
+  DBG("************************************");
 }
 
 void writeEEPROM() {
@@ -855,7 +881,7 @@ else err=false;
 if (reset) err=true;
 if (err) {
   writeOK=true;
-  Serial.println("Pas de configuration enregistrement par défaut");
+  DBG("Pas de configuration enregistrement par défaut");
  hardConfig.maxDisplay=TAILLENOTIF;
  hardConfig.zoneTime=TAILLECLOCK;
  hardConfig.maxZonesMsg=NBZONE_SUP;
@@ -873,6 +899,14 @@ if (err) {
  hardConfig.btn2=BOUTON2;
  hardConfig.typeAudio=AUDIO_OUT;
  hardConfig.typeLED=LED_OUT;
+ hardConfig.matType=HARDWARE_TYPE;
+ hardConfig.matMark=MAT_MARK;
+}
+// mise a jour depuis une version sans type de matrice en EEPROM : valeur de pins.h
+if (hardConfig.matMark != MAT_MARK || hardConfig.matType > MD_MAX72XX::DR1CR1RR1_HW) {
+  hardConfig.matType=HARDWARE_TYPE;
+  hardConfig.matMark=MAT_MARK;
+  writeOK=true;
 }
 /*
 if (hardConfig.EPvers<2) {
@@ -944,8 +978,8 @@ String createHisto ( sHistNotif *histo ) {
 void saveHisto(const char *fileHist,String json) {
   File  f = LittleFS.open(fileHist, "w");
   if (!f) {
-    //InfoDebugtInit=InfoDebugtInit+" Fichier config Jeedom absent -";
-    if (configSys.DEBUG) Serial.println("Fichier historique absent - création fichier");
+    Serial.println("Erreur ecriture fichier historique");
+    return;
    }
    f.print(json);  // sauvegarde de la chaine
    f.close();
@@ -970,6 +1004,9 @@ void addHisto(String msg,int NZO,char flag) {
   histNotif[0].flag=flag;
   // test index
   if (indexHist < MAX_HIST) indexHist++;
+  // enregistrement differé ( regroupe les notifications rapprochées )
+  histoDirty=true;
+  histoDirtyAt=millis();
 }
 
 bool checkFlag(char F) {
@@ -1080,7 +1117,8 @@ void loadConfigSys(const char *fileconfig, sConfigSys  &config) {
 
 } // fin fonction loadconfig
 
-String createJson(sConfigSys  &config,bool flagCreate=false) {
+// forWeb : version envoyée par /getInfo ( mot de passe MQTT masqué )
+String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false) {
   String json;
 
   //const size_t capacityConfig = 2*JSON_ARRAY_SIZE(3) + JSON_OBJECT_SIZE(41) + 1500;
@@ -1128,6 +1166,8 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
   docConfig["MEMOJSON"]=docConfig.memoryUsage();
   docConfig["VERSION"]=_VERSION;
   docConfig["ESP"]=espType;
+  docConfig["PLATFORM"]=platformChipInfo();
+  docConfig["HEAP"]=ESP.getFreeHeap();
   docConfig["MAC"]=WiFi.macAddress();
   docConfig["RSSI"] = String(WiFi.RSSI())+" dBm";
   docConfig["SSID"] = WiFi.SSID();
@@ -1180,6 +1220,7 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
 //minuteur
   docConfig["CR"]=CR;
   docConfig["CRSTOP"]=CRStop;
+  docConfig["MINUTEUR"]=minuteur;   // secondes restantes
   docConfig["CRTIME"]=config.CrTime;
 //boutons
   docConfig["BTN1"]=hardConfig.btn1;
@@ -1202,7 +1243,8 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
   docConfig["BROKER"]=config.broker;
   docConfig["SRVBROKER"]=config.servbroker;
   docConfig["UBROKER"]=config.userbroker;
-  docConfig["PBROKER"]=config.passbroker;
+  if (forWeb && config.passbroker[0]) docConfig["PBROKER"]=PASS_MASK;
+  else docConfig["PBROKER"]=config.passbroker;
   docConfig["PORTBROKER"]=config.portbroker;
   docConfig["TOPIC"]=topicName+TOPIC_NOTIF;
   docConfig["TOPICSTATE"]=topicName+TOPIC_STATE;
@@ -1241,7 +1283,7 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
   docConfig["NETCODE"]=netcode;
   docConfig["NETOK"]=netOK;
   docConfig["NTPOK"]=ntpOK;
-  docConfig["TYPEMATRICE"]=String(HARDWARE_TYPE);
+  docConfig["TYPEMATRICE"]=String(hardConfig.matType);
   docConfig["XL"]=hardConfig.XL;
   docConfig["MAXDISPLAY"]=hardConfig.maxDisplay;
   docConfig["MAXZONEMSG"]=hardConfig.maxZonesMsg;
@@ -1262,9 +1304,8 @@ String createJson(sConfigSys  &config,bool flagCreate=false) {
 void saveConfigSys(const char *fileconfig,String json) {
   File  f = LittleFS.open(fileconfig, "w");
   if (!f) {
-    //InfoDebugtInit=InfoDebugtInit+" Fichier config Jeedom absent -";
-    if (configSys.DEBUG) Serial.println("Fichier Config absent - création fichier");
-    Serial.println("Fichier Config absent - création fichier");
+    Serial.println("Erreur ecriture fichier config");
+    return;
    }
    f.print(json);  // sauvegarde de la chaine
    f.close();
@@ -1304,8 +1345,8 @@ void GetTemp() {
   }
 
   if (configSys.DEBUG) {
-      Serial.println("Capteur "+Modele+" :"+String(_dht));
-       Serial.println(" T:" + String(temperature) + "°C  H:" + String(humidity) + "%  I:" + String(heatIndex) + " D:" + String(dewPoint) + "  et per :"+ String(per));
+      DBG("Capteur "+Modele+" :"+String(_dht));
+       DBG(" T:" + String(temperature) + "°C  H:" + String(humidity) + "%  I:" + String(heatIndex) + " D:" + String(dewPoint) + "  et per :"+ String(per));
   }
 }
 
@@ -1327,7 +1368,7 @@ switch (hardConfig.typeAudio) {
             rtttl::stop();
             notifAudio.fx=0;
             notifAudio.state=false;
-            Serial.println("fonction stop");
+            DBG("fonction stop");
           }
       // fin 1
         break;
@@ -1337,7 +1378,7 @@ switch (hardConfig.typeAudio) {
        int vol;
         if (action=='P') {
           vol=floor(notifAudio.volume*30/100);
-          Serial.println("Morceau : "+String(configSys.MP3Notif)+"  volume :"+String(vol));
+          DBG("Morceau : "+String(configSys.MP3Notif)+"  volume :"+String(vol));
 
           //myDFPlayer.begin(mySoftwareSerial);
 
@@ -1381,7 +1422,7 @@ void cmdLED(bool val,int intLED=configSys.LEDINT,byte C=configSys.color) {
     case 3 : //Ring
 {
   if (val) {
-      ring.setBrightness(intLED);
+      ring.setBrightness(map(constrain(intLED,0,100),0,100,0,255));
       ring.fill(color);
       ring.show();
     }
@@ -1390,149 +1431,139 @@ void cmdLED(bool val,int intLED=configSys.LEDINT,byte C=configSys.color) {
 }
 break;
 } // fin switch
-if (notifLed.fx==0 ) configSys.LED=val;
+if (notifLed.fx==0 && !ledFx.active) configSys.LED=val;   // etat veilleuse ( hors effet )
 }
 
-// Fonction LED **************
+// Effets LED **************
 // ***************************
-//
-void flashLED(int Lo=3,int In=configSys.fxint,int Sp=50) {
-  for (int i=0;i<Lo;i++) {
-    cmdLED(true,In,notifLed.color);
-    delay(Sp);
-    cmdLED(false,0);
-    delay(Sp);
+// Les effets avancent par petites etapes dans loop() ( ledFxUpdate ) :
+// l'affichage , le serveur web et MQTT restent actifs pendant l'effet.
+
+// fin d'effet : retour a l'etat de la veilleuse
+void ledFxEnd() {
+  ledFx.active=false;
+  notifLed.fx=0;
+  cmdLED(configSys.LED);
+}
+
+// une etape de l'effet en cours ( appelée a chaque tour de loop )
+void ledFxUpdate() {
+  if (!ledFx.active) return;
+  int interval = ledFx.speed;
+  if (ledFx.fx==3) interval=40;        // fondu
+  else if (ledFx.fx==4) interval=3;    // arc en ciel
+  if (millis() - ledFx.last < (uint32_t)interval) return;
+  ledFx.last = millis();
+  int n = ring.numPixels();
+
+  switch (ledFx.fx) {
+    case 2 : // flash
+      if (ledFx.step % 2 == 0) cmdLED(true,ledFx.lum,ledFx.color);
+      else cmdLED(false,0);
+      if (++ledFx.step >= ledFx.loops*2) ledFxEnd();
+      break;
+
+    case 3 : { // fondu ( montée puis descente par pas de 5 )
+      int half = (ledFx.lum + 4) / 5;
+      if (half <= 0) { ledFxEnd(); break; }
+      int level = (ledFx.step < half) ? ledFx.step*5 : ledFx.lum - (ledFx.step-half)*5;
+      cmdLED(true,level,ledFx.color);
+      if (++ledFx.step >= half*2) {
+        cmdLED(false,0);
+        ledFx.step=0;
+        if (++ledFx.loop >= ledFx.loops) ledFxEnd();
       }
-}
-
-void fadeLED(int Lo=1,int In=configSys.fxint) {
-for (int j=0;j<Lo;j++) {  // boucle loop
-  for (int i=0;i<In;i=i+5) {
-    cmdLED(true,i,notifLed.color);
-    delay(40);
-  }
-  for (int i=In;i>0;i=i-5) {
-    cmdLED(true,i,notifLed.color);
-    delay(40);
-  }
-  cmdLED(false,0);
-}
-}
-
-// fonction Ring qui allume les leds unes apres les autres de la même couleur
-//void colorWipe(uint32_t color, int speed=50,bool single=false,int loops=1) {
-void colorWipeNEO(byte C, int speed=50,bool single=false,int loops=1) {
-uint32_t color = couleur[C];
-for (int j=0;j<loops;j++) {
-  for(int i=0; i<ring.numPixels(); i++) {
-  if (single) ring.clear();
-    ring.setPixelColor(i, color);
-    ring.show();
-    delay(speed);
-
-  }
-}
-}
-
-void chaseColorNEO(byte C, int speed=50,int loops=1) {
-uint32_t color = couleur[C];
-uint32_t black = ring.Color(0,0,0);
-for (int j=0;j<loops;j++) {
-  for(int i=0; i<ring.numPixels(); i++) {
-    ring.setPixelColor(i, color);
-    ring.show();
-    delay(speed);
-  }
-  for(int i=0; i<ring.numPixels(); i++) {
-    ring.setPixelColor(i, black);
-    ring.show();
-    delay(speed);
-  }
-}
-}
-
-void rainbowNEO(int rainbowLoops,int F=100,int speed=3, int S=255) {
-  int fadeVal=0, fadeMax;
-  fadeMax=constrain(F, 1, 100);
-  for(uint32_t firstPixelHue = 0; firstPixelHue < rainbowLoops*65536L;
-    firstPixelHue += 256) {
-
-    for(int i=0; i<ring.numPixels(); i++) {
-      uint32_t pixelHue = firstPixelHue + (i * 65536L / ring.numPixels());
-      ring.setPixelColor(i, ring.gamma32(ring.ColorHSV(pixelHue, S,255* fadeVal / fadeMax )));
+      break;
     }
 
-    ring.show();
-    delay(speed);
-
-    if(firstPixelHue < 65536) {                              // Premiere boucle,
-      if(fadeVal < fadeMax) fadeVal++;                       // fade in
-    } else if(firstPixelHue >= ((rainbowLoops-1) * 65536)) { // Derniere boucle loop,
-      if(fadeVal > 0) fadeVal--;                             // fade out
-    } else {
-      fadeVal = fadeMax; // boucle intermediaire fade=fademax
+    case 4 : { // arc en ciel avec fondu en entrée et en sortie
+      int fadeMax = constrain(ledFx.lum, 1, 100);
+      for (int i=0; i<n; i++) {
+        uint32_t pixelHue = ledFx.hue + (i * 65536L / n);
+        ring.setPixelColor(i, ring.gamma32(ring.ColorHSV(pixelHue, 255, 255 * ledFx.fade / fadeMax)));
+      }
+      ring.show();
+      if (ledFx.hue < 65536) { if (ledFx.fade < fadeMax) ledFx.fade++; }
+      else if (ledFx.hue >= (uint32_t)(ledFx.loops-1) * 65536) { if (ledFx.fade > 0) ledFx.fade--; }
+      else ledFx.fade = fadeMax;
+      ledFx.hue += 256;
+      if (ledFx.hue >= (uint32_t)ledFx.loops * 65536) ledFxEnd();
+      break;
     }
+
+    case 5 : // balayage : une seule led allumée qui tourne
+      ring.clear();
+      ring.setPixelColor(ledFx.step, couleur[ledFx.color]);
+      ring.show();
+      if (++ledFx.step >= n) {
+        ledFx.step=0;
+        if (++ledFx.loop >= ledFx.loops) ledFxEnd();
+      }
+      break;
+
+    case 6 : // remplissage led par led
+      ring.setPixelColor(ledFx.step, couleur[ledFx.color]);
+      ring.show();
+      if (++ledFx.step >= n) ledFxEnd();
+      break;
+
+    case 7 : // chenillard : allumage puis extinction led par led
+      if (ledFx.step < n) ring.setPixelColor(ledFx.step, couleur[ledFx.color]);
+      else ring.setPixelColor(ledFx.step - n, 0);
+      ring.show();
+      if (++ledFx.step >= n*2) {
+        ledFx.step=0;
+        if (++ledFx.loop >= ledFx.loops) ledFxEnd();
+      }
+      break;
+
+    default :
+      ledFxEnd();
+      break;
   }
 }
 
-
-void fxLED(byte c=configSys.fxcolor) {
-  if (configSys.DEBUG) {
-    Serial.println(" FXLED : valeur fx="+String(notifLed.fx));
-    Serial.println(" Valeur typeLED ="+String(hardConfig.typeLED));
-    Serial.println(" Valeur couleur ="+String(c));
-  }
-  if (hardConfig.typeLED==1) constrain(notifLed.fx, 1, 3);
-  else if (hardConfig.typeLED==2) {notifLed.fx=1;notifLed.speed=100;}
+// lance l'effet notifLed.fx ( blocking=true : attend la fin , utilisé au demarrage )
+void fxLED(byte c=configSys.fxcolor, bool blocking=false) {
+  DBG(" FXLED : valeur fx="+String(notifLed.fx)+" typeLED ="+String(hardConfig.typeLED)+" couleur ="+String(c));
+  if (hardConfig.typeLED==1) notifLed.fx = constrain(notifLed.fx, 1, 3);   // led simple : allumé , flash , fondu
+  else if (hardConfig.typeLED==2) {notifLed.fx=1;notifLed.speed=100;}    // relais : allumé
   else if (hardConfig.typeLED==3) notifLed.color=c;
   else notifLed.fx=0;
-  switch (notifLed.fx) {
-    case 1 : cmdLED(true,100);
-    break;
-    case 2 : flashLED(notifLed.loop,notifLed.lum,notifLed.speed);
-    break;
-    case 3 : fadeLED(notifLed.loop,notifLed.lum);
-    break;
-    case 4 :
-    ring.clear();
-    ring.show();
-    rainbowNEO(notifLed.loop,notifLed.lum);
-    ring.clear();
-    ring.show();
-    break;
-    case 5:
-    //ring.clear();
-    //ring.show();
-     colorWipeNEO(c,notifLed.speed,true,notifLed.loop);
-     ring.clear();
-     ring.show();
-    break;
-    case 6: // colorWipe Full
-     colorWipeNEO(c,notifLed.speed);
-     ring.clear();
-     ring.show();
-    break;
-    case 7: //  color chase
-    chaseColorNEO(c,notifLed.speed,notifLed.loop);
-    ring.clear();
-    ring.show();
-    break;
-} //fin switch
-if (notifLed.fx!=1) notifLed.fx=0;
+  if (notifLed.fx==0) return;
+  if (notifLed.fx==1) {   // allumé jusqu'a la fin de la notification ( geré dans loop )
+    cmdLED(true,100);
+    return;
+  }
+  ledFx.active=true;
+  ledFx.fx=notifLed.fx;
+  ledFx.color=notifLed.color;
+  ledFx.lum=notifLed.lum;
+  ledFx.speed=notifLed.speed;
+  ledFx.loops=max(notifLed.loop,1);
+  ledFx.loop=0;
+  ledFx.step=0;
+  ledFx.hue=0;
+  ledFx.fade=0;
+  ledFx.last=millis()-1000;   // premiere etape immediate
+  if (hardConfig.typeLED==3) { ring.clear(); ring.show(); }
+  if (blocking) {
+    while (ledFx.active) { ledFxUpdate(); yield(); }
+  }
 }
 
 void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=PA_LEFT, uint16_t S=configSys.scrollSpeed ,uint16_t P=configSys.pauseTime , byte fi=1,byte fo=1,char flag='D',byte An=0,int cycle=1,uint8_t lumNotif=configSys.intensity) {
   if (configSys.DEBUG) {
-      Serial.println("**********************");
-      Serial.println("valeur Notification : ");
-      Serial.println("Message : "+Msg);
-      Serial.println("Zone : "+String(NZO)+" Type = "+String(type));
-      Serial.println("Position: "+String(pos)+" Speed = "+String(S)+" Pause : "+String(P));
-      Serial.println("Effet fxIn : "+String(fi)+"  fxOut : "+String(fo)+"  Anim : "+String(An));
-      Serial.println("Flag : "+String(flag));
-      Serial.println("Intensité : "+String(LuN));
-       Serial.println("Intensité parametre : "+String(lumNotif));
-      Serial.println("**********************");
+      DBG("**********************");
+      DBG("valeur Notification : ");
+      DBG("Message : "+Msg);
+      DBG("Zone : "+String(NZO)+" Type = "+String(type));
+      DBG("Position: "+String(pos)+" Speed = "+String(S)+" Pause : "+String(P));
+      DBG("Effet fxIn : "+String(fi)+"  fxOut : "+String(fo)+"  Anim : "+String(An));
+      DBG("Flag : "+String(flag));
+      DBG("Intensité : "+String(LuN));
+       DBG("Intensité parametre : "+String(lumNotif));
+      DBG("**********************");
     }
 
 
@@ -1574,18 +1605,17 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
   if (hardConfig.typeAudio>0 && notifAudio.fx>0 ) {
       notifAudio.nzo=NZO;
       audio();
-      delay(500);
     }
   //if (music>0 && configSys.typeAudio>0 ) audio('P',music);
-  Serial.println("valeur du switch type :"+String(type));
+  DBG("valeur du switch type :"+String(type));
   switch (type) {
     case 0: // type message scroll
-    Serial.println("mode scroll");
+    DBG("mode scroll");
      Notification[NZO].fxIn=1;
      Notification[NZO].fxOut=1;
      break;
     case 1: // type info
-    Serial.println("mode info");
+    DBG("mode info");
     //Notification[NZO].speed=40;
     if (P<1000) Notification[NZO].pause=1000;
     Notification[NZO].pos=PA_CENTER;
@@ -1593,7 +1623,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].fxOut=4;
     break;
     case 2: // type fix
-    Serial.println("mode fix");
+    DBG("mode fix");
     //Notification[NZO].speed=40;
     Notification[NZO].pause=0;
     Notification[NZO].pos=PA_CENTER;
@@ -1601,7 +1631,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].fxOut=13;
     break;
     case 3: // animation Pac
-    Serial.println("Animation pac man");
+    DBG("Animation pac man");
     Notification[NZO].speed=round((24/ZWP[NZO])*5+15);
     //Notification[NZO].pause=0;
     Notification[NZO].pos=PA_LEFT;
@@ -1611,7 +1641,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].AnOut=13;
     break;
     case 4: // animation Pac
-    Serial.println("Animation fleche");
+    DBG("Animation fleche");
     //P.setSpriteData(heart, W_HEART, F_HEART,heart, W_HEART, F_HEART);
     //Notification[NZO].speed=40;
     //Notification[NZO].pause=0;
@@ -1622,7 +1652,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].AnOut=14;
     break;
     case 5: // animation Pac
-    Serial.println("Animation roll");
+    DBG("Animation roll");
 
     //Notification[NZO].speed=60;
     //Notification[NZO].pause=0;
@@ -1633,14 +1663,14 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].AnOut=15;
     break;
     case 6: // fx perso
-    Serial.println("fx perso");
+    DBG("fx perso");
     if (Notification[NZO].fxIn==10) Notification[NZO].speed=10;
     if (Notification[NZO].fxIn==11) Notification[NZO].speed=60;
     if (P<1000) Notification[NZO].pause=1000;  // minimum 1s pour voir les effets
     //Notification[NZO].pos=PA_CENTER;
     break;
     case 7: // fx perso
-    Serial.println("animation perso");
+    DBG("animation perso");
     Notification[NZO].pos=PA_LEFT;
     Notification[NZO].fxIn=14;
     Notification[NZO].fxOut=14;
@@ -1648,7 +1678,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].AnOut=An;
     break;
     case 9 : // type infoSys
-    Serial.println("mode infoSys");
+    DBG("mode infoSys");
     Notification[NZO].speed=30;
     Notification[NZO].pause=1000;
     Notification[NZO].pos=PA_CENTER;
@@ -1656,7 +1686,7 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
     Notification[NZO].fxOut=4;
     break;
     case 10 : // affichage DHT
-    Serial.println("mode Print dHT");
+    DBG("mode Print dHT");
     Notification[NZO].speed=20;
     Notification[NZO].pause=3000;
     Notification[NZO].pos=PA_CENTER;
@@ -1777,12 +1807,13 @@ void displayDHT() {
 
 
 
-int sendURL(char *Url,byte n=0) {
+int sendURL(const char *Url,byte n=0) {
 String url = Url;
 int httpCode=9;
 int testurl= url.length();
 if (testurl>=6) {
   http.begin(htclient,url);
+  http.setTimeout(2000);   // reponse max 2 s ( evite de figer l'affichage )
     if (configSys.post) {    // requete POST
           String data="{}"; 
           if (n==1) data=configSys.URL_Data1;
@@ -1798,8 +1829,8 @@ if (testurl>=6) {
       }
 
     if (configSys.DEBUG) {
-          Serial.println("valeur de URL dans tobox : " + url);
-          Serial.println("valeur httpcode : " + httpCode);
+          DBG("valeur de URL dans tobox : " + url);
+          DBG("valeur httpcode : " + String(httpCode));
         }
   http.end();
   }
@@ -1820,14 +1851,11 @@ if (testurl>=6) {
 return httpCode;
 }
 
-void ToBox(char *Url,byte numero=0) {
+void ToBox(const char *Url,byte numero=0) {
   int httpCode;
   if (configSys.box)  {
     httpCode=sendURL(Url,numero);
-    String json="";
-    infoBOX=String(numero)+":"+String(httpCode);
-    json=createJson(configSys);
-    saveConfigSys(fileconfig,json);
+    infoBOX=String(numero)+":"+String(httpCode);   // statut en memoire ( renvoyé par /getInfo )
   }
 }
 
@@ -1843,14 +1871,7 @@ int readPhotocell() {
 
 // detection presence photocell
 bool isPhotocell() {
-  int valTestCell=0;
-  for (int i=0;i<6;i++) {
-        valTestCell+=readPhotocell();
-        delay (150); 
-  }
-  if (configSys.DEBUG)  Serial.println("valeur cptcell : "+String(valTestCell));
-  if (round(valTestCell/6) <= 12 )  return false;
-    else  return true;
+  return platformPhotocellPresent(PINAUTO_LUM, configSys.DEBUG);
 
 }
 
@@ -1873,7 +1894,7 @@ void cmdLum(bool val,byte I=configSys.intensity) {
   String msgInfo="";
   configSys.LUM=val;
   if (val) {
-    lumAuto();
+    configSys.intensity=lumAuto();
     msgInfo="Auto";
   } else {
     configSys.intensity=I;
@@ -1978,8 +1999,9 @@ bool optionsBool( bool *pOpt, String val) {
   bool result=true;
   bool newval;
   if (configSys.DEBUG) Serial.println("Debug valeur bool ="+String(val));
-  if (val == "true" || val =="1")   newval=true; //*pOpt=true;
-  else if (val == "false" || val =="0")  newval=false;  //*pOpt=false;
+  val.toLowerCase();
+  if (val == "true" || val =="1" || val=="on")   newval=true; //*pOpt=true;
+  else if (val == "false" || val =="0" || val=="off")  newval=false;  //*pOpt=false;
   else return false;  // valeur invalide : option inchangée
   if (newval != *pOpt) *pOpt=newval;
   else result=false;
@@ -2025,7 +2047,7 @@ void optionsSplit(byte *Opt,String Val,char split,size_t maxT) {
 
 
 void optionsSplit(bool *Opt,String Val,char split,size_t maxT) {
-  Serial.println("valeur de function split bool :  "+Val);
+  DBG("valeur de function split bool :  "+Val);
   int  r=0;
   size_t t=0;
    for (unsigned int i=0; i < Val.length() && t < maxT; i++)
@@ -2125,7 +2147,8 @@ String setConfig(String key,String value) {
                     upCfg=1;
 
                   }
-        if (key=="pbroker") if (validString(value,1,20))
+        // le masque renvoyé tel quel par l'interface web ne remplace pas le mot de passe
+        if (key=="pbroker") if (value!=PASS_MASK && validString(value,1,20))
                   {  val=value;
                     val.toCharArray(configSys.passbroker,sizeof(configSys.passbroker));
                     upCfg=1;
@@ -2138,7 +2161,7 @@ String setConfig(String key,String value) {
         if (key=="ofh") { configSys.offsetH=value.toFloat();upCfg=1; }
         if (key=="oft") { configSys.offsetT=value.toFloat();upCfg=1; }
         if (key=="ha") if (optionsBool(&configSys.HA,value)) upCfg=1;
-        if (key=="portbroker") {optionsNum(&configSys.portbroker,value,1,66000);upCfg=1;}
+        if (key=="portbroker") {optionsNum(&configSys.portbroker,value,1,65535);upCfg=1;}
         if (key=="tempobroker") {optionsNum(&configSys.tempobroker,value,20,600);upCfg=1;}
         if (key=="tempoddht") {optionsNum(&configSys.tempDDHT,value,1,120);upCfg=1;}
         if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg=2;
@@ -2152,6 +2175,7 @@ String setConfig(String key,String value) {
         if (key=="fxal") {optionsNum(&configSys.fxAL,value,0,5);upCfg=1;}
         if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,30);upCfg=1;}
         if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,30);upCfg=1;}
+        if (key=="typematrice") {optionsNum(&hardConfig.matType,value,0,3);upCfg=2;}
         if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg=2;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
@@ -2201,7 +2225,7 @@ String setConfig(String key,String value) {
         if (key=="allreset" && value=="true") {rep="Reset usine - reboot -";readEConfig(true);upCfg=9;}
         if (key=="reboot" && value=="true") {rep="reboot en cours";upCfg=8;}
         if (key=="setupreset" && value=="true") {readEConfig(true);rep="Reset configuration setup";upCfg=8;}
-        if (key=="purge" && value=="true") {LittleFS.remove(fileHist);delay(100);rep=loadHisto(fileHist,histNotif);}
+        if (key=="purge" && value=="true") {LittleFS.remove(fileHist);histoDirty=false;rep=loadHisto(fileHist,histNotif);}
 
   if (memupcfg)  upCfg=10;
         return rep;
@@ -2211,14 +2235,16 @@ void handleConfig() {
   String rep="Aucune modification";
   String info,key,value;
   bool reboot=false,rst=false;
-  int mem=0,arg=0;
+  int arg=0;
   bool http_rx=true;
   if (http_rx) {
     if (configSys.DEBUG) Serial.println("nombre argument : "+String(server.args()));
-    if (server.args()>1) arg=server.args()-1;
-      else arg=server.args();
+    // l'argument "plain" ( corps de requete , ajouté par le core ESP8266 ) est ignoré
+    // ( ESP32 ne l'ajoute pas pour un formulaire : ne pas sauter le dernier argument )
+    arg=server.args();
         for (int i = 0; i < arg; i++) {
               key=server.argName(i);
+              if (key=="plain") continue;
               key.toLowerCase();
               value=server.arg(i);
 
@@ -2228,22 +2254,36 @@ void handleConfig() {
       info = "Arg n"+ String(i) + "–>";
       info += server.argName(i) + ": ";
       info += server.arg(i) + "\n";
-      Serial.println(info);
+      DBG(info);
 
                         }// fin debug
 
   } // fin for
 } // fin requete http
-if (upCfg>0) {
-    Serial.println("valeur switch upCfg: "+String(upCfg));
-    mem=upCfg;
+if (upCfg>0) rep=commitConfig(reboot,rst);
+     server.sendHeader("Access-Control-Allow-Origin", "*");
+     server.send(200, "text/plain",rep);
+     if (rst || reboot) {
+       delay(1000);   // laisse partir la reponse
+       if (rst) wifiReset();
+       rebootNow(__LINE__);
+     }
+}
+
+// enregistre les modifications de config ( upCfg ) - commun HTTP et MQTT
+// reboot / rst : redemarrage ( et reset wifi ) a faire par l'appelant
+String commitConfig(bool &reboot, bool &rst) {
+  DBG("valeur switch upCfg: "+String(upCfg));
+    int mem=upCfg;
     if (mem==10) { mem=1;reboot=true;}
     bool verif=true;
+    String rep="Aucune modification";
 
   switch (mem) {
     case 1 : {
         rep=createJson(configSys);
         saveConfigSys(fileconfig,rep);
+        configDirty=false;   // deja a jour
         rep="OK - Modification config System ";
         if (reboot) rep+=" - REBOOT -";
         break;
@@ -2269,6 +2309,7 @@ if (upCfg>0) {
         }
     case 8 : {
         reboot=true;
+        rep="OK - Le Notifheure REBOOT -";
         break;
       }
     case 9 : {
@@ -2278,17 +2319,11 @@ if (upCfg>0) {
       }
   }
   upCfg=0;
-} // fin if upcfg
-     server.sendHeader("Access-Control-Allow-Origin", "*");
-     server.send(200, "text/plane",rep);
-     delay(2000);
-     if (rst) wifiReset();
-     if (reboot) ESP.restart();
+  return rep;
 }
 
 String SetOptions(String key,String value) {
   String rep="No Options";
-  upOpt=0;
 
     if (configSys.DEBUG) Serial.println("option : "+key+" - "+value);
     if (key=="LED") if (optionsBool(&configSys.LED,value)) {upOpt=1;rep="LED:"+String(configSys.LED);cmdLED(configSys.LED);}
@@ -2334,12 +2369,14 @@ String SetOptions(String key,String value) {
     if (key=="ALD") {optionsSplit(configSys.alDay,value,',',ARRAY_LEN(configSys.alDay));rep="ALD:"+value;upOpt=1;}
     return rep;
 }
+// demande d'enregistrement de config.json ( differé , regroupe les modifications )
+void requestConfigSave() {
+  configDirty=true;
+  configDirtyAt=millis();
+}
+
 void updateOptions() {
-  if (upOpt==1) {
-    String json="";
-    json=createJson(configSys,true);
-    saveConfigSys(fileconfig,json);
-  }
+  if (upOpt==1) requestConfigSave();
   if ( upOpt==1 || upOpt==2 ) {
       if (configSys.broker) MQTTsend();
       if (configSys.box) sendBox=true;
@@ -2357,7 +2394,7 @@ void handleOptions() {
   }
   if (upOpt>0) updateOptions();
   server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.send(200,"text/plane",rep);
+  server.send(200,"text/plain",rep);
 }
 
 void handleGetInfo() {
@@ -2365,14 +2402,18 @@ void handleGetInfo() {
   if ( server.hasArg("MDNS")) {
       rep=queryMdns();
     }
+else if ( server.hasArg("BOOTLOG")) {
+     server.sendHeader("Access-Control-Allow-Origin", "*");
+     server.send(200, "text/plain", readBootLog());
+     return;
+}
 else if ( server.hasArg("HISTO")) {
 
   //   loadHisto(fileHist, histNotif,rep);
      rep=createHisto(histNotif);
-     saveHisto(fileHist,rep);
 }
   else {
-  rep=createJson(configSys);
+  rep=createJson(configSys,false,true);
 }
   server.sendHeader("Access-Control-Allow-Origin", "*");
   server.send(200, "application/json",rep);
@@ -2499,10 +2540,16 @@ void handleNotif() {
     //rep+=": type="+String(Ntype)+" - fi = "+String(Fi)+" - Anim:"+String(An);
   }
   server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.send(200, "text/plane","Message : "+rep);
+  server.send(200, "text/plain","Message : "+rep);
+}
+
+// type de matrice choisi dans l'interface ( EEPROM ) , avant chaque P.begin
+void applyMatrixType() {
+  P.getGraphicObject()->setModuleType((MD_MAX72XX::moduleType_t)hardConfig.matType);
 }
 
 void initPrintSystem() {
+  applyMatrixType();
   P.begin(1);
   P.setZone(0,0,hardConfig.zoneTime-1);
   P.setFont(ExtASCII);
@@ -2543,6 +2590,7 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
   ArduinoOTA.onEnd([]() {
       P.print("Reboot ...");
      delay(500);
+     otaReboot=true;     // redemarrage propre dans loop ( platformRestart )
   });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
 
@@ -2553,13 +2601,45 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
   ArduinoOTA.onError([](ota_error_t error) {
       P.print("ER ...");
       delay(500);
-      ESP.restart();
+      rebootNow(__LINE__);
     // OTAerreur=true;
    //if (config.DEBUG) Serial.printf("Error[%u]: ", error);
   });
+  ArduinoOTA.setRebootOnSuccess(false);   // redemarrage fait par platformRestart
   ArduinoOTA.begin();
 }
 //******* FIN OTA ***************
+// ****** journal de demarrage ( /config/bootlog.txt , lisible par /getInfo?BOOTLOG=1 )
+// raison du redemarrage , resultat de la connexion wifi , portail AP , demande de reboot
+#define BOOTLOG "/config/bootlog.txt"
+void bootLog(const String &msg) {
+  File f=LittleFS.open(BOOTLOG,"a");
+  if (!f) return;
+  if (f.size()>3000) {           // on garde les 2 derniers fichiers ( ~6 ko )
+    f.close();
+    LittleFS.remove("/config/bootlog.old");
+    LittleFS.rename(BOOTLOG,"/config/bootlog.old");
+    f=LittleFS.open(BOOTLOG,"a");
+    if (!f) return;
+  }
+  f.printf("%lus %s\n",millis()/1000,msg.c_str());
+  f.close();
+}
+String readBootLog() {
+  String rep;
+  const char* files[]={"/config/bootlog.old",BOOTLOG};
+  for (const char* n : files) {
+    File f=LittleFS.open(n,"r");
+    if (f) { rep+=f.readString(); f.close(); }
+  }
+  return rep;
+}
+// redemarrage avec trace dans le journal ( ligne du programme a l'origine )
+void rebootNow(int line) {
+  bootLog("REBOOT demande ligne "+String(line)+" heap="+String(ESP.getFreeHeap()));
+  platformRestart();
+}
+
 // reset parametre wifi , relance AP
 void wifiReset() {
   WiFiManager wifiManager;
@@ -2570,13 +2650,14 @@ void wifiReset() {
 }
 // callback fonction wifimanager
 void configModeCallback (WiFiManager *myWifiManager) {
-  Serial.println("Entrez dans mode AP");
-  Serial.println(WiFi.softAPIP());
+  DBG("Entrez dans mode AP");
+  DBG(WiFi.softAPIP());
+  bootLog("PORTAIL AP ouvert , wifi status="+String(WiFi.status()));
   P.print("AP mode");
   delay(1000);
   P.print(myWifiManager->getConfigPortalSSID());
 
-  Serial.println(myWifiManager->getConfigPortalSSID());
+  DBG(myWifiManager->getConfigPortalSSID());
 }
 
 void wifiMan() {
@@ -2589,6 +2670,18 @@ WiFiManager wifiManager;
   //wifiManager.setAPStaticIPConfig(IPAddress(10,0,1,1), IPAddress(10,0,1,1), IPAddress(255,255,255,0));
   //timeout de 3 mn sur AP
   wifiManager.setConfigPortalTimeout(150);
+  // connexion : 20 s par essai ( 3 s par defaut , trop court pour certaines box ) , 3 essais
+  wifiManager.setConnectTimeout(20);
+  wifiManager.setConnectRetries(3);
+#if defined(ESP32)
+  wifiManager.setCleanConnect(true);       // deconnexion propre avant chaque essai ( ESP32 uniquement )
+#endif
+  wifiManager.setWiFiAutoReconnect(true);  // reconnexion auto si le wifi tombe
+  // apres enregistrement dans le portail : on quitte le portail meme si la connexion echoue ,
+  // puis redemarrage pour repartir proprement avec les nouveaux identifiants
+  wifiManager.setBreakAfterConfig(true);
+  static bool wifiSaved = false;
+  wifiManager.setSaveConfigCallback([]() { wifiSaved = true; });
   WiFiManagerParameter custom_text("<p>Portail AP Notifheure XL</p>");
   wifiManager.addParameter(&custom_text);
   wifiManager.setAPCallback(configModeCallback);
@@ -2598,11 +2691,36 @@ WiFiManager wifiManager;
   //and goes into a blocking loop awaiting configuration
   //wifiManager.autoConnect("AutoConnectAP");
   //or use this for auto generated name ESP + ChipID
-if(!wifiManager.autoConnect("AP-NotifXL")) {
+unsigned long wifiT0=millis();
+platformWifiTrackReasons();   // codes de refus de la box , pour le journal
+// wifi deja enregistré : on insiste ( 6 essais de 20 s ) sans ouvrir le portail ,
+// certaines box refusent l'appareil quelques minutes apres un redemarrage
+bool hasSaved = wifiManager.getWiFiIsSaved();
+if (hasSaved) {
+  wifiManager.setEnableConfigPortal(false);
+  wifiManager.setConnectRetries(6);
+  P.print("WiFi ...");
+}
+bool connected = wifiManager.autoConnect("AP-NotifXL");
+if (!connected && hasSaved) {
+  // toujours pas de connexion : portail en dernier recours
+  bootLog("WIFI echec apres "+String((millis()-wifiT0)/1000)+"s status="+String(WiFi.status())+" refus box: "+platformWifiReasons());
+  wifiManager.setEnableConfigPortal(true);
+  wifiManager.setConnectRetries(3);
+  connected = wifiManager.startConfigPortal("AP-NotifXL");
+}
+bootLog(String("WIFI ")+(connected?"connecte":"ECHEC")+" en "+String((millis()-wifiT0)/1000)+"s status="+String(WiFi.status())+" rssi="+String(WiFi.RSSI())+" refus box: "+platformWifiReasons()+(wifiSaved?" ( identifiants saisis au portail )":""));
+if (wifiSaved) {
+      // nouveaux identifiants enregistrés depuis le portail
+      P.print(connected ? "Wifi OK" : "Reboot");
+      delay(1500);
+      rebootNow(__LINE__);
+  }
+if (!connected) {
+          // pas de connexion et portail expiré : nouvel essai apres redemarrage
           P.print("erreur AP");
             delay(200);
-            //reset and try again, or maybe put it to deep sleep
-            platformRestart();
+            rebootNow(__LINE__);
             delay(200);
       }
 
@@ -2690,23 +2808,19 @@ void handleTimeSync() {
   if ( _startTime < (long)_refTime ) _startTime=now();
   _lastSynchro=now();
   ntpOK=true;
-  if (configSys.DEBUG) Serial.println("Synchro NTP ok - decalage UTC : "+String(currentOffset)+" mn");
+  DBG("Synchro NTP ok - decalage UTC : "+String(currentOffset)+" mn");
+  if (manualSync) {
+    manualSync=false;
+    displayNotif("Ok",zoneTime,9);
+  }
 }
 
-// synchro manuelle ( demandée depuis l'interface )
+// synchro manuelle ( demandée depuis l'interface ) - resultat affiché par handleTimeSync ou loop
 void checkTime() {
-  String infomsg="Ok";
   ntpSyncEvent=false;
+  manualSync=true;
+  manualSyncStart=millis();
   startNTP();   // relance une requete SNTP immediate
-  uint32_t t0=millis();
-  while (!ntpSyncEvent && millis()-t0 < TEMPONTP*1000UL) delay(100);
-  if (ntpSyncEvent) handleTimeSync();
-  else {
-      if (configSys.DEBUG) Serial.println("Erreur synchro NTP");
-      ntpOK=false;   // la synchro continue en tache de fond
-      infomsg="Erreur";
-  }
-  displayNotif(infomsg,zoneTime,9);
 }
 
 
@@ -2773,7 +2887,7 @@ switch (actionClick) {
         if (clicstate==3) {
         cmdLum(true);
         }
-          ++clicstate;
+          if (++clicstate > 3) clicstate=1;   // min -> max -> auto -> min ...
           m=1;
       break;
       case 4 :cmdLED(!configSys.LED);
@@ -2841,7 +2955,7 @@ else if (hardConfig.typeLED==3)  {
 notifLed.fx=notifLed.fx+2;
 }
 else notifLed.fx=0;
-if (notifLed.fx>0) fxLED(Blue);
+if (notifLed.fx>0) fxLED(Blue,true);
 }
 
 void alarme() {
@@ -2852,7 +2966,7 @@ void alarme() {
   }
   // Si jour ok
   if (okDay==true) {
-        Serial.println("Mode alarme");
+        DBG("Mode alarme");
         //LuN=configSys.intensity;
         notifLed=FX_led[configSys.fxAL];
         notifAudio.fx=configSys.fxSoundAL;
@@ -2879,7 +2993,7 @@ void MQTTsend() {
   String t;
 //  char topicS[80];
   char buffer[512];
-  DynamicJsonDocument docMqtt(capacityConfig);
+  DynamicJsonDocument docMqtt(768);
  
   if (_dht) {
   docMqtt["temperature"] = (String)temperature;
@@ -2906,11 +3020,11 @@ void MQTTsend() {
     docMqtt["brightnessLed"] =(String)brightnessLed;
     }
   }
-  Serial.println("envoie publication MQTT");
+  DBG("envoie publication MQTT");
   //docMqtt["temperature"]=String(temperature);
   size_t n = serializeJson(docMqtt, buffer);
   t=topicName+String(TOPIC_STATE);
-  Serial.println(t);
+  DBG(t);
   //t.toCharArray(topicS,80);
   MQTTclient.publish(t.c_str(), buffer,n);
 }
@@ -2919,7 +3033,7 @@ void MQTTsend() {
 void MQTTcallback(char* topic, byte* payload, unsigned int length) {
 String t;
 t=topic;
-DynamicJsonDocument docMqtt(capacityConfig);
+DynamicJsonDocument docMqtt(1024);   // message entrant ( textes non copiés )
 deserializeJson(docMqtt, payload, length);
 String KeyValue,key,val;
 if (configSys.DEBUG)   Serial.println("Message MQTT ["+t+"] ");
@@ -2935,7 +3049,7 @@ if (t.indexOf(TOPIC_NOTIF)>10) {
     if (msg!="") {
           initNotif();
           if (opt!="") opt+=split;
-          Serial.println("msg:"+msg+" opt:"+opt);
+          DBG("msg:"+msg+" opt:"+opt);
           for (int i=0; i < opt.length(); i++)
               {
                 if(opt.charAt(i) == split)
@@ -2946,7 +3060,7 @@ if (t.indexOf(TOPIC_NOTIF)>10) {
                     if (index>=0) {
                       key=KeyValue.substring(0,index);
                       val=KeyValue.substring(index+1,KeyValue.length()-1);
-                      Serial.println("key = "+key+" val = "+val);
+                      DBG("key = "+key+" val = "+val);
                       prepNotif(key,val);
                       }
                   r=(i+1);
@@ -2962,7 +3076,7 @@ else if (t.indexOf(TOPIC_OPTIONS)>10) {
   for (JsonPair kv : root) {
       key=kv.key().c_str();
       key.toUpperCase();
-      val=kv.value().as<char*>();
+      val=kv.value().as<String>();
       if (key=="LEDINT" ) {
             int valnumber;
             valnumber = atoi(val.c_str());
@@ -2981,27 +3095,35 @@ else if (t.indexOf(TOPIC_CONFIG)>10) {
   for (JsonPair kv : root) {
       key=kv.key().c_str();
       key.toLowerCase();
-      val=kv.value().as<char*>();
+      val=kv.value().as<String>();
       setConfig(key,val);
       if (configSys.DEBUG) Serial.println("Config: clé="+key+" - val="+String(val));
   }
-      if (upCfg>0) handleConfig();
+      if (upCfg>0) {
+        bool reboot=false,rst=false;
+        DBG(commitConfig(reboot,rst));
+        if (rst || reboot) {
+          delay(500);
+          if (rst) wifiReset();
+          rebootNow(__LINE__);
+        }
+      }
            
 }
 /*
   payload[length] = '\0';
   String s = String((char*)payload);
-  Serial.println("test s : "+s);
+  DBG("test s : "+s);
   /*for (int i = 0; i < length; i++) {
-    Serial.print((char)payload[i]);
+    DBGN((char)payload[i]);
   }*/
 }
 
 void MQTTsouscription(String t) {
   char topicN[80];
   t.toCharArray(topicN,80);
-  Serial.print("topic souscription : ");
-  Serial.println(topicN);
+  DBGN("topic souscription : ");
+  DBG(topicN);
   if (MQTTclient.subscribe(topicN,0)) {
       if (configSys.DEBUG) Serial.println("souscription ok");
   } else   if (configSys.DEBUG) Serial.println("Erreur souscription");
@@ -3040,6 +3162,7 @@ void MQTTconfig() {
       // creation sensor
       // Creation capteur temperature  topicName+String(TOPIC_STATE)
       docMqtt["~"]=topicName;
+      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
       docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
       // temperature
       docMqtt["name"] =nomHA+"_T";
@@ -3069,6 +3192,7 @@ void MQTTconfig() {
       tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
       MQTTdevice(docMqtt);
       docMqtt["~"]=topicName;
+      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
       docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
       // signal wifi
       docMqtt["name"] =nomHA+"_wifi";
@@ -3086,6 +3210,7 @@ void MQTTconfig() {
       tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
       MQTTdevice(docMqtt);
       docMqtt["~"]=topicName;
+      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
       docMqtt["icon"] ="mdi:clock-start";
       docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
       docMqtt["name"] =nomHA+"_uptime";
@@ -3102,6 +3227,7 @@ void MQTTconfig() {
       tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
       MQTTdevice(docMqtt);
       docMqtt["~"]=topicName;
+      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
       docMqtt["icon"] ="mdi:ip-network";
       docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
       docMqtt["name"] =nomHA+"_ip";
@@ -3123,6 +3249,7 @@ void MQTTconfig() {
        MQTTdevice(docMqtt);
   //switch mqtt secondes
     docMqtt["~"]=topicName;
+      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
     docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
     docMqtt["name"]=nomHA+"_sec";
     docMqtt["cmd_t"]="~"+String(TOPIC_OPTIONS);
@@ -3165,6 +3292,7 @@ if (hardConfig.typeLED >0 ) {
    tt=String(configSys.prefixdiscovery)+"/light/"+idNotif;
     MQTTdevice(docMqtt);
   docMqtt["~"]=topicName;
+      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
   docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
   docMqtt["name"]=nomHA+"_led";
   docMqtt["schema"] = "template";
@@ -3254,9 +3382,12 @@ boolean MQTTconnect() {
       //clientId += String(random(0xffff), HEX);
       clientId += idNotif;
     // Attempt to connect
-  if (MQTTclient.connect(clientId.c_str(),configSys.userbroker,configSys.passbroker)) {
+  // dernier message ( LWT ) : le broker publie "offline" si le Notifheure disparait
+  availTopic=topicName+String(TOPIC_AVAIL);
+  if (MQTTclient.connect(clientId.c_str(),configSys.userbroker,configSys.passbroker,availTopic.c_str(),0,true,"offline")) {
       // connexion ok
         statebroker=true;
+        MQTTclient.publish(availTopic.c_str(),"online",true);
 
       //****************************************
       // Souscription pour reception des message
@@ -3276,8 +3407,8 @@ boolean MQTTconnect() {
     } else {  // si erreur connexion
         statebroker=false;
         if (configSys.DEBUG) {
-            Serial.print("ECHEC, rc=");
-            Serial.print(MQTTclient.state());
+            DBGN("ECHEC, rc=");
+            DBGN(MQTTclient.state());
           }
     }
   return MQTTclient.connected();
@@ -3298,7 +3429,7 @@ void applyHardwareOptions() {
 
 void setup() {
   // serial monitor pour debug
- Serial.begin(9600);
+ Serial.begin(115200);
  delay(200);
  String infoSys="OK";
  // Eeprom lecture config
@@ -3317,6 +3448,7 @@ void setup() {
  // dossier des fichiers de config ( pas toujours créé automatiquement sur ESP32 )
  if (!LittleFS.exists("/config")) LittleFS.mkdir("/config");
    // lecture fichier json dans memoire SPIFFS
+   bootLog("===== DEMARRAGE v" _VERSION " raison: "+platformResetReason()+" heap="+String(ESP.getFreeHeap()));
    loadConfigSys(fileconfig, configSys);
    if (hardConfig.setup) _pagehtml="index.html";
    else {
@@ -3341,6 +3473,7 @@ chipID = platformChipId();
       platformSetHostname(networkName.c_str());
 // Connexion WIFI
   wifiMan();
+  platformWifiNoSleep();
 
    // preparation topic
    String l;
@@ -3353,18 +3486,21 @@ chipID = platformChipId();
 infoSetup(3," 4");
 // Debug fsinfo
 if (configSys.DEBUG) {
-Serial.println(" Version Matrice : "+String(HARDWARE_TYPE)+" test FC16 "+String(MD_MAX72XX::FC16_HW) );
-Serial.println(msgDebug);
+DBG(" Version Matrice : "+String(HARDWARE_TYPE)+" test FC16 "+String(MD_MAX72XX::FC16_HW) );
+DBG(msgDebug);
  //info systeme de fichiers
 size_t fsTotal,fsUsed;
 platformFSInfo(fsTotal,fsUsed);
-Serial.println("info totalbytes : "+String(fsTotal/1024)+" ko");
-Serial.println("info usedbytes : "+String(fsUsed));
+DBG("info totalbytes : "+String(fsTotal/1024)+" ko");
+DBG("info usedbytes : "+String(fsUsed));
 }
 //************** Services MDNS
 serverMDNS(mdnsName);
  // Serveur OTA
 Ota(networkName);
+// clients reseau : 2 s max pour se connecter ( broker ou box absents )
+platformClientTimeout(espClient,2000);
+platformClientTimeout(htclient,2000);
 //Init MQTT
 if (configSys.broker) {
   MQTTclient.setServer(configSys.servbroker, configSys.portbroker);
@@ -3404,7 +3540,8 @@ server.on("/Upload", HTTP_GET, []() {
     });
 
 server.on("/Upload", HTTP_POST, []() {
-      server.send ( 200, "text/html", getPage());
+      if (uploadWeb) server.send(200, "text/html", "<html><head><meta charset='utf-8'><meta http-equiv='refresh' content='3; url=/'></head><body><h3>Fichier de l'interface enregistré</h3><p>Retour a l'accueil ...</p></body></html>");
+      else server.send ( 200, "text/html", getPage());
     }, handleFileUpload );
 
 server.onNotFound([]() {
@@ -3541,7 +3678,7 @@ _maxZones=xl;
 if (hardConfig.maxZonesMsg > MAX-xl) hardConfig.maxZonesMsg = MAX-xl;
 
 _maxDisplayMsg=hardConfig.maxDisplay-xl*hardConfig.zoneTime;
-Serial.println("Display dispo pour notif : "+String(_maxDisplayMsg));
+DBG("Display dispo pour notif : "+String(_maxDisplayMsg));
 if (_maxDisplayMsg > 0 && hardConfig.maxZonesMsg>0) {
     WZN = floor(_maxDisplayMsg/hardConfig.maxZonesMsg );
     for (int i=xl;i<hardConfig.maxZonesMsg+xl-1;i++)
@@ -3549,13 +3686,13 @@ if (_maxDisplayMsg > 0 && hardConfig.maxZonesMsg>0) {
      ZonesWide[i]=WZN;
 
      _maxZones++;
-     Serial.println("Zone dans boucle index : "+String(i));
+     DBG("Zone dans boucle index : "+String(i));
       }
   // la derniére zone prend ce qu'il reste
   if (hardConfig.maxZonesMsg>=1)  {
     ZonesWide[_maxZones]=hardConfig.maxDisplay-(hardConfig.maxZonesMsg-1)*WZN-xl*( hardConfig.zoneTime);
      _maxZones++;
-     Serial.println("Zone finale "+String(_maxZones)+" taille = "+String(ZonesWide[_maxZones-1]));
+     DBG("Zone finale "+String(_maxZones)+" taille = "+String(ZonesWide[_maxZones-1]));
     }
   }
 
@@ -3564,16 +3701,16 @@ if (_maxDisplayMsg > 0 && hardConfig.maxZonesMsg>0) {
   {
     Zones[i]=i;
     ZWP[i]=ZonesWide[i];
-    Serial.println("Zone "+String(i+1)+" taille = "+String(ZonesWide[i]));
+    DBG("Zone "+String(i+1)+" taille = "+String(ZonesWide[i]));
   }
-  Serial.println("Nombre Zones à créé  ="+String(_maxZones));
+  DBG("Nombre Zones à créé  ="+String(_maxZones));
 // Zones perso si existe
 if (hardConfig.perso) {
-  Serial.println("mode perso");
+  DBG("mode perso");
   for (int i=0;i<MAX;i++) {
     // index de zone invalide -> ordre par defaut
     Zones[i]=(hardConfig.ZP[i] < MAX) ? hardConfig.ZP[i] : i;
-     Serial.println("zones perso "+String(Zones[i]));
+     DBG("zones perso "+String(Zones[i]));
   }
 }
 // ajustement des zones avant création
@@ -3583,10 +3720,10 @@ if (hardConfig.perso) {
   if (hardConfig.XL) zoneMsg=Zones[ZN_1];
   else zoneMsg=Zones[Time_Up];
   // test zones
- Serial.println("zone time "+String( zoneTime));
- Serial.println("zone XL L "+String( zoneXL_L));
- Serial.println("zone XL H "+String( zoneXL_H));
- Serial.println("zone msg "+String( zoneMsg));
+ DBG("zone time "+String( zoneTime));
+ DBG("zone XL L "+String( zoneXL_L));
+ DBG("zone XL H "+String( zoneXL_H));
+ DBG("zone msg "+String( zoneMsg));
  //test acces internet
 testnet();
 //****************************
@@ -3600,6 +3737,7 @@ for (int i=0;i<MAX;i++) {
   ZWP[i]=ZonesWide[Zones[i]];
 }
 // initialisation des Zones pour affichage zones et horloge
+  applyMatrixType();
   P.begin(_maxZones);
   configSys.intensity=lumAuto();
   P.setIntensity(configSys.intensity);
@@ -3629,7 +3767,7 @@ for (int i=0;i<MAX;i++) {
   for (int j=0;j<_maxZones;j++)
   {
   P.getDisplayExtent(j,S,E);
-  Serial.println("Zone : "+String(j)+" colonne : "+String(S)+" à "+String(E));
+  DBG("Zone : "+String(j)+" colonne : "+String(S)+" à "+String(E));
   }
   }
   // police de caractére à afficher
@@ -3672,7 +3810,7 @@ GetTemp();
 void finNotif() {
   if (AUDIONOTIF) {
     audio('S');
-    Serial.println("fin music");
+    DBG("fin music");
   }
   cmdLED(configSys.LED);
 }
@@ -3697,10 +3835,19 @@ void loop() {
   server.handleClient();
   //webSocket.loop();  // ecoute websocket
   ArduinoOTA.handle(); // ecoute OTA
+  if (otaReboot) rebootNow(__LINE__);
 
   // synchro NTP recue en tache de fond ?
   handleTimeSync();
-  //MDNS.update();
+  // synchro manuelle sans reponse
+  if (manualSync && millis()-manualSyncStart > TEMPONTP*1000UL) {
+    manualSync=false;
+    displayNotif("Erreur",zoneTime,9);
+  }
+  // effet LED en cours
+  ledFxUpdate();
+  // mDNS ( ESP8266 )
+  platformMdnsUpdate();
 
   //tmpo
    if (millis() - lastTime >= 1000)
@@ -3790,7 +3937,7 @@ else
     {
       // affichage des notifications
      
-      Serial.println("notif boucle zone ="+String(i)+" msg ="+String(Notification[i].Notif));
+      DBG("notif boucle zone ="+String(i)+" msg ="+String(Notification[i].Notif));
       dispNotif=true;
       if (Notification[i].fxIn==14 || Notification[i].fxOut==14) {
             P.setSpriteData(sprite[Notification[i].AnIn].data, sprite[Notification[i].AnIn].width, sprite[Notification[i].AnIn].frames,  //intro sprite
@@ -3799,13 +3946,13 @@ else
       P.displayClear(i);
         P.setIntensity(i,Notification[i].intensity);
       if (configSys.DEBUG) {
-        Serial.println("********************** Debug display notif ***************");
-        Serial.println("intensite zone : "+String(i)+" val: "+String(Notification[i].intensity));
-        Serial.println("intensite LuN: "+String(LuN));
+        DBG("********************** Debug display notif ***************");
+        DBG("intensite zone : "+String(i)+" val: "+String(Notification[i].intensity));
+        DBG("intensite LuN: "+String(LuN));
       }
     // Si mode XL
     if (hardConfig.XL && i==zoneTime) {
-        Serial.println("mode XL");
+        DBG("mode XL");
         //prepa zone superieur
         P.displayClear(zoneXL_H);
         P.setIntensity(zoneXL_H,Notification[zoneTime].intensity);
@@ -3882,7 +4029,7 @@ else
 if (configSys.broker) {
     if (!MQTTclient.connected()) {
         long nowmqtt = millis();
-        if (nowmqtt - lastReconnectAttempt >= 10000) {
+        if (nowmqtt - lastReconnectAttempt >= 30000) {
         lastReconnectAttempt = nowmqtt;
         // Attempt to reconnect
         if (MQTTconnect()) lastReconnectAttempt = 0;
@@ -3897,7 +4044,7 @@ if (configSys.broker) {
     if (configSys.broker && MQTTclient.connected())  {
          if (millis() - lastTimeMqtt >= (configSys.tempobroker*1000))
           {
-            Serial.println("tempo broker : "+String(configSys.tempobroker*1000));
+            DBG("tempo broker : "+String(configSys.tempobroker*1000));
             lastTimeMqtt = millis();
             MQTTsend();
           }
@@ -3953,24 +4100,62 @@ if (configSys.broker) {
       }
     }
 
+    // sauvegardes differées
+    if (configDirty && millis()-configDirtyAt >= SAVE_CONFIG_DELAY) {
+      configDirty=false;
+      saveConfigSys(fileconfig,createJson(configSys,true));
+      DBG("config enregistrée");
+    }
+    if (histoDirty && millis()-histoDirtyAt >= SAVE_HISTO_DELAY) {
+      histoDirty=false;
+      saveHisto(fileHist,createHisto(histNotif));
+      DBG("historique enregistré");
+    }
+
     if (espreboot) {
       delay(500);
-      ESP.restart();
+      rebootNow(__LINE__);
     }
 
 } // fin loop
 //chargement
+// destination d'un fichier de l'interface web envoyé par /Upload ( "" = refusé )
+// index.html.gz , favicon.ico ... a la racine , *.js.gz dans /js , *.css.gz dans /css
+String webUploadPath(String name) {
+  int sl=name.lastIndexOf('/');
+  if (sl>=0) name=name.substring(sl+1);
+  sl=name.lastIndexOf('\\');
+  if (sl>=0) name=name.substring(sl+1);
+  if (name.length()==0 || name.length()>40 || name.indexOf("..")>=0 || name.startsWith(".")) return "";
+  String ln=name; ln.toLowerCase();
+  if (ln.startsWith("config") || ln.startsWith("bootlog") || ln.startsWith("historique")) return "";
+  if (ln.endsWith(".js.gz") || ln.endsWith(".js")) return "/js/"+name;
+  if (ln.endsWith(".css.gz") || ln.endsWith(".css")) return "/css/"+name;
+  if (ln.endsWith(".html.gz") || ln.endsWith(".html") || ln.endsWith(".ico") || ln.endsWith(".png")) return "/"+name;
+  return "";
+}
+
 void handleFileUpload() {
   if (configSys.DEBUG)  Serial.println("fonction file upload");
   HTTPUpload& upload = server.upload();
   if (configSys.DEBUG)  Serial.println(upload.status);
   if (upload.status == UPLOAD_FILE_START) {
     String filecfg = upload.filename;
+    uploadWeb=false;
     if (filecfg.endsWith(".json")) {
       filecfg = fileconfig;
-      if (configSys.DEBUG)  Serial.print("handleFileUpload Name: "); Serial.println(filecfg);
+      DBG("handleFileUpload Name: "+filecfg);
       fsUploadFile = LittleFS.open(filecfg, "w");
       }
+    else {
+      // fichiers de l'interface web : mise a jour sans toucher a la config , sans redemarrage
+      String web=webUploadPath(filecfg);
+      if (web.length()) {
+        DBG("handleFileUpload web: "+web);
+        uploadWeb=true;
+        fsUploadFile = LittleFS.open(web, "w");
+      }
+    }
       filecfg = String();
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     //Serial.print("handleFileUpload Data: "); Serial.println(upload.currentSize);
@@ -3980,9 +4165,12 @@ void handleFileUpload() {
   } else if (upload.status == UPLOAD_FILE_END) {
     if (fsUploadFile) {
       fsUploadFile.close();
-      espreboot=true;
+      if (!uploadWeb) {
+        configDirty=false;   // ne pas ecraser le fichier recu
+        espreboot=true;
+      }
     }
-    if (configSys.DEBUG)  Serial.print("handleFileUpload Size: "); Serial.println(upload.totalSize);
+    DBG("handleFileUpload Size: "+String(upload.totalSize));
   }
 }
 
@@ -4002,7 +4190,16 @@ String getContentType(String filename){
 }
 
 bool handleFileRead(String path){  // send the right file to the client (if it exists)
-  Serial.println("handleFileRead: " + path);
+  DBG("handleFileRead: " + path);
+  // fichiers de configuration ( mots de passe ) : jamais servis par le web
+  String lp=path;
+  lp.toLowerCase();
+  lp.replace("\\","/");
+  while (lp.indexOf("//")>=0) lp.replace("//","/");
+  if (lp.indexOf("..")>=0 || lp.startsWith("/config") || lp.startsWith("/./config")) {
+    DBG("\tAcces refuse: " + path);
+    return false;
+  }
   if(path.endsWith("/")) path += _pagehtml;           // If a folder is requested, send the index file
   String contentType = getContentType(path);             // Get the MIME type
   String pathWithGz = path + ".gz";
@@ -4013,17 +4210,16 @@ bool handleFileRead(String path){  // send the right file to the client (if it e
     //size_t sent =
     server.streamFile(file, contentType);    // Send it to the client
     file.close();                                          // Close the file again
-    Serial.println(String("\tSent file: ") + path);
+    DBG(String("\tSent file: ") + path);
     return true;
   }
-  Serial.println(String("\tFile Not Found: ") + path);
+  DBG(String("\tFile Not Found: ") + path);
   return false;                                          // If the file doesn't exist, return false
 }
 
 String getPage() {
-  String page = "<html lang=fr-FR><head><meta http-equiv='refresh' content='10'/>";
+  String page = "<html lang=fr-FR><head><meta http-equiv='refresh' content='10; url=/'/>";
   page += "<title>upload</title><meta charset='utf-8'>";
-  page += "<META http-EQUIV=\"Refresh\" CONTENT=\"7; url=http://byfeel.info>\">";
   page += "<style> body { background-color: #fffff; font-family: Arial, Helvetica, Sans-Serif; Color: #000088; }</style>";
   page += "</head><body><h3>Le fichier à bien été enregistré</h3>";
   page += "<p>Le notif'heure a bien enregistré votre fichier  - Merci d'atendre le reboot pour la prise en compte </p>";

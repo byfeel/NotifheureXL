@@ -9,12 +9,12 @@
 <body>
 	<center>
         <header>
-            <h1>Upload fichier config</h1>
+            <h1>Upload fichier</h1>
         </header>
         <div>
-            <p style="text-align: center ">Cette page vous permet de charger directement le fichier de config dans votre module Notif'Heure</p>
+            <p style="text-align: center ">Cette page vous permet de charger dans votre module Notif'Heure : le fichier de config ( .json , le Notif'Heure redémarre ) ou un fichier de l'interface web ( index.html.gz , favicon.ico , .js.gz , .css.gz , sans redémarrage )</p>
             <form method="post" enctype="multipart/form-data" style="margin: 0px auto 8px auto" id="form">
-                <input type="file" name="Choose file" accept=".json">
+                <input type="file" name="Choose file" accept=".json,.gz,.html,.ico,.png,.js,.css">
                 <input class="button" type="submit" value="Upload" name="submit">
             </form>
         </div>

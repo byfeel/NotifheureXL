@@ -19,10 +19,35 @@
 // ==================================================================
 // MATRICES ( obligatoire ) - bus SPI materiel
 // ==================================================================
+// Type de module MAX7219 PAR DEFAUT ( nouvelle installation ou mise a jour depuis 1.1.x ) :
+// il se change ensuite dans l'interface web ( page Matériel ) , sans recompiler.
+// Si l'affichage est inversé , en miroir ,
+// les caracteres a l'envers ou dans le desordre , essayer les autres types
+//   MD_MAX72XX::FC16_HW       modules 4 en 1 generiques , puce CMS ( le plus courant )
+//   MD_MAX72XX::ICSTATION_HW  kits ICStation
+//   MD_MAX72XX::GENERIC_HW    modules generiques avec puce DIP ( traversante )
+//   MD_MAX72XX::PAROLA_HW     modules Parola
+// Si tout l'afficheur est a l'envers ( texte de droite a gauche , tete en bas ) ,
+// c'est en general le sens de montage : DIN doit etre du coté droit vu de face.
+#ifndef HARDWARE_TYPE
+  #define HARDWARE_TYPE MD_MAX72XX::FC16_HW
+#endif
+// Cablage ESP8266 :
+//   CABLAGE_V0 0 = cablage actuel ( Notifheure version 1 et suivantes ) : CS sur 15 ( D8 )
+//   CABLAGE_V0 1 = ancien Notifheure , avant la version 1 : CS sur 12 ( D6 )
+//                  ( et fil RX du DFPlayer sur 15 ( D8 ) au lieu de 12 )
+// Peut aussi etre passé a la compilation : build_flags = -DCABLAGE_V0=1
+#ifndef CABLAGE_V0
+  #define CABLAGE_V0 0
+#endif
 #if defined(ESP8266)
   #define CLK_PIN   14  // SCK  ( D5 sur D1 mini )
   #define DATA_PIN  13  // MOSI ( D7 sur D1 mini )
-  #define CS_PIN    15  // CS   ( D8 sur D1 mini )
+  #if CABLAGE_V0
+    #define CS_PIN  12  // CS   ( D6 sur D1 mini ) - ancien Notifheure avant la version 1
+  #else
+    #define CS_PIN  15  // CS   ( D8 sur D1 mini )
+  #endif
 #elif defined(ESP32)
   #define CLK_PIN   18  // SCK  ( VSPI )
   #define DATA_PIN  23  // MOSI ( VSPI )
@@ -42,7 +67,7 @@
   #define LEDPIN 25
 #endif
 // neopixel
-#define LED_COUNT  12           // nombre de leds du ring ou strip
+#define LED_COUNT  16         // nombre de leds du ring ou strip
 #define NEOTYPELED NEO_GRB
 //   NEO_GRB   : la plupart des neopixel
 //   NEO_GRBW  : neopixel avec led blanche ( RGB + Blanc )
@@ -59,7 +84,11 @@
 // AUDIOPINRX : fil RX du DFPlayer ( DFPlayer uniquement )
 #if defined(ESP8266)
   #define AUDIOPINTX 4    // D2 sur D1 mini
-  #define AUDIOPINRX 12   // D6 sur D1 mini
+  #if CABLAGE_V0
+    #define AUDIOPINRX 15 // D8 sur D1 mini - ancien Notifheure avant la version 1
+  #else
+    #define AUDIOPINRX 12 // D6 sur D1 mini
+  #endif
 #elif defined(ESP32)
   #define AUDIOPINTX 16   // UART2 RX
   #define AUDIOPINRX 17   // UART2 TX
@@ -94,9 +123,12 @@
 #if defined(ESP8266)
   #define PINAUTO_LUM A0
 #elif defined(ESP32)
-  #define PINAUTO_LUM 34  // ADC1 obligatoire ( l'ADC2 ne fonctionne pas avec le wifi )
-                          // sans photocellule , mettre une resistance ~100k vers GND
+  #define PINAUTO_LUM 33  // ADC1 obligatoire ( l'ADC2 ne fonctionne pas avec le wifi )
+                          // et resistances internes ( 32 ou 33 ) pour la detection de presence
 #endif
+// montage : photoresistance entre 3.3V et la broche , resistance fixe <= 22k entre la broche et GND
+// detection ( ESP32 ) : test d'impedance pull-up / pull-down au demarrage , aucun composant en plus
+// detection ( ESP8266 ) : A0 du D1 mini est tiré a GND par son pont diviseur -> ~0 si absent
 
 // ==================================================================
 // BOUTONS : actions manuelles ( simple , double , triple clic )
@@ -111,7 +143,7 @@
   #define PIN_BTN2 0      // D3 sur D1 mini
 #elif defined(ESP32)
   #define PIN_BTN1 32
-  #define PIN_BTN2 33
+  #define PIN_BTN2 27     // 33 reservé a la photocellule
 #endif
 
 
@@ -173,4 +205,10 @@
 #endif
 #if _PC(_P_B1,_P_B2)
   #error "BOUTONS : les deux boutons sur la meme broche"
+#endif
+// photocellule ( ESP32 seulement : A0 de l'ESP8266 est une entree dediée )
+#if defined(ESP32) && OPT_PHOTOCELL
+  #if _PCMAT(PINAUTO_LUM) || _PC(PINAUTO_LUM,_P_LED) || _PC(PINAUTO_LUM,_P_ATX) || _PC(PINAUTO_LUM,_P_ARX) || _PC(PINAUTO_LUM,_P_HOME) || _PC(PINAUTO_LUM,_P_B1) || _PC(PINAUTO_LUM,_P_B2)
+    #error "PHOTOCELLULE : broche deja utilisée"
+  #endif
 #endif

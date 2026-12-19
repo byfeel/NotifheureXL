@@ -1,4 +1,18 @@
 # Notifheure XL
+
+**Mise à jour vers la 2.0.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+
+******************************
+Version 2.0.0 - interface web V3
+******************************
+* Nouvelle interface web V3 ( 16 Ko , sans dépendance Internet , thème clair / sombre , mobile ) - l'ancienne interface V2 ( vue.js ) reste sur /classic.html
+* Compatibilité ESP32 ( ESP32-WROOM-32 ) en plus de l'ESP8266 , options matérielles regroupées dans include/pins.h
+* Type de matrice réglable dans l'interface ( page Matériel )
+* Heure d'été / hiver automatique , resynchronisation NTP
+* Sécurité : fichiers de configuration non lisibles par le web , mot de passe MQTT masqué
+* Home Assistant : disponibilité ( LWT ) , identifiants des entités inchangés
+* Corrections : jours d'alarme , port MQTT , débordements mémoire , WiFiManager 2.x , nombreux correctifs
+
 ******************************
 Nouvelle Interface ( vue.js )
 ******************************
