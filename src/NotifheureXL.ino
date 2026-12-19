@@ -1009,7 +1009,7 @@ void loop() {
   server.handleClient();
   //webSocket.loop();  // ecoute websocket
   ArduinoOTA.handle(); // ecoute OTA
-  if (otaReboot) rebootNow(__LINE__);
+  if (otaReboot) rebootNow("NotifheureXL",__LINE__);
 
   // synchro NTP recue en tache de fond ?
   handleTimeSync();
@@ -1302,7 +1302,7 @@ if (configSys.broker) {
 
     if (espreboot) {
       delay(500);
-      rebootNow(__LINE__);
+      rebootNow("NotifheureXL",__LINE__);
     }
 
 } // fin loop

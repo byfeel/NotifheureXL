@@ -71,7 +71,7 @@ if (upCfg>0) rep=commitConfig(reboot,rst);
      if (rst || reboot) {
        delay(1000);   // laisse partir la reponse
        if (rst) wifiReset();
-       rebootNow(__LINE__);
+       rebootNow("web",__LINE__);
      }
 }
 

@@ -307,6 +307,21 @@ Si un mot de passe est défini, le navigateur le demande (utilisateur `admin`).
 
 ---
 
+## Pour le mainteneur : organisation du code
+
+| Fichier | Contenu |
+|---|---|
+| `src/NotifheureXL.ino` | réglages, variables communes, `setup()` et `loop()` |
+| `src/config.ino` | EEPROM, `config.json`, historique, réglages |
+| `src/affichage.ino` | horloge, notifications, minuteur, luminosité |
+| `src/sorties.ino` | LED, NeoPixel, son, boutons, alarme, capteur de température |
+| `src/web.ino` | pages, `/Config`, `/Options`, `/Notification`, `/Upload`, mot de passe |
+| `src/reseau.ino` | WiFi, OTA, mDNS, requêtes vers la box, heure, journal de démarrage |
+| `src/mqtt.ino` | MQTT et Home Assistant |
+| `include/pins.h` | brochage et options matérielles |
+
+Les fichiers `.ino` sont réunis en un seul programme à la compilation, `NotifheureXL.ino` en premier. Les variables communes et les fonctions à valeurs par défaut se déclarent donc dans `NotifheureXL.ino`.
+
 ## Pour le mainteneur : produire les fichiers de la version
 
 Depuis la racine du projet (PlatformIO installé) :

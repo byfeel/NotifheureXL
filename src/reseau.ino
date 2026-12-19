@@ -133,7 +133,7 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
       if (error==OTA_AUTH_ERROR) return;   // mauvais mot de passe : rien n'a commencé , ne pas redemarrer
       P.print("ER ...");
       delay(500);
-      rebootNow(__LINE__);
+      rebootNow("reseau",__LINE__);
     // OTAerreur=true;
    //if (config.DEBUG) Serial.printf("Error[%u]: ", error);
   });
@@ -166,9 +166,9 @@ String readBootLog() {
   }
   return rep;
 }
-// redemarrage avec trace dans le journal ( ligne du programme a l'origine )
-void rebootNow(int line) {
-  bootLog("REBOOT demande ligne "+String(line)+" heap="+String(ESP.getFreeHeap()));
+// redemarrage avec trace dans le journal ( fichier et ligne a l'origine )
+void rebootNow(const char* fichier,int line) {
+  bootLog("REBOOT demande "+String(fichier)+".ino ligne "+String(line)+" heap="+String(ESP.getFreeHeap()));
   platformRestart();
 }
 
@@ -255,13 +255,13 @@ if (wifiSaved) {
       // nouveaux identifiants enregistrés depuis le portail
       P.print(connected ? "Wifi OK" : "Reboot");
       delay(1500);
-      rebootNow(__LINE__);
+      rebootNow("reseau",__LINE__);
   }
 if (!connected) {
           // pas de connexion et portail expiré : nouvel essai apres redemarrage
           P.print("erreur AP");
             delay(200);
-            rebootNow(__LINE__);
+            rebootNow("reseau",__LINE__);
             delay(200);
       }
 

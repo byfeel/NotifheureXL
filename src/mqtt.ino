@@ -132,7 +132,7 @@ else if (t.indexOf(TOPIC_CONFIG)>10) {
         if (rst || reboot) {
           delay(500);
           if (rst) wifiReset();
-          rebootNow(__LINE__);
+          rebootNow("mqtt",__LINE__);
         }
       }
            
