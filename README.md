@@ -11,6 +11,7 @@ Version 2.0.3
 * Correction : action Url en fin de minuteur et a l'alarme ( l'affichage des secondes changeait a la place )
 * Correction : réglages perdus si une requête /Config mélangeait parametrage et materiel
 * Correction : numéro de mélodie inexistant
+* Correction : les secondes masquées par le minuteur ou l'alarme ( horloge de 4 matrices ) reviennent ensuite
 * Documentation de l'API HTTP et MQTT
 
 ******************************

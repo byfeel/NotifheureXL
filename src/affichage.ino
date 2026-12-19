@@ -286,11 +286,13 @@ void getFormatClock(char *psz, bool f)
   if (configSys.HOR) {
   if (zoneTime==zoneMsg) displayClock();
   char Sec[4] = "";
-  if ((hardConfig.zoneTime<5 && configSys.REV) || (hardConfig.zoneTime<5 && minuteur>0)) configSys.SEC=false;
+  // zone de 4 matrices : pas la place pour les secondes avec le symbole du minuteur ou de l'alarme.
+  // masquées a l'affichage seulement , le reglage SEC n'est pas modifié
+  bool secondes=configSys.SEC && !(hardConfig.zoneTime<5 && (configSys.REV || minuteur>0));
 
   if (CR) displayTimer(psz,f);
   else {
-    if (configSys.SEC) { sprintf(Sec,"%02d",second());
+    if (secondes) { sprintf(Sec,"%02d",second());
                         createSecondes(Sec);
                         }
   //sprintf(psz, "%02d%c%02d%s", timeClient.getHours(), (f ? ':' : ' '), timeClient.getMinutes(),Sec);

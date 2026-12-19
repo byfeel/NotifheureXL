@@ -143,7 +143,7 @@ http://192.168.1.50/Options?SEC=false
 | `REV` | oui / non | active l'alarme |
 | `ALD` | 8 valeurs, voir ci-dessous | jours de l'alarme |
 
-Avec une zone horloge de 4 matrices, les secondes sont masquées dès qu'un minuteur tourne ou que l'alarme est active, faute de place. Elles ne reviennent pas toutes seules : renvoyez `SEC=true` ensuite.
+Avec une zone horloge de 4 matrices, les secondes sont masquées dès qu'un minuteur tourne ou que l'alarme est active, faute de place. Elles reviennent toutes seules quand le minuteur est terminé ou arrêté et que l'alarme est désactivée. Le réglage `SEC` ne change pas.
 
 La réponse reprend l'option modifiée, par exemple `SEC:0`. `No Options` signifie que l'option est inconnue **ou qu'elle avait déjà cette valeur**.
 
