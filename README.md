@@ -1,4 +1,34 @@
 # Notifheure XL
+
+**Mise à jour vers la 2.0.2 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+
+******************************
+Version 2.0.2
+******************************
+* Home Assistant : annonce MQTT revue selon les règles actuelles ( noms , diagnostic , statistiques )
+* Home Assistant : les entités des options retirées sont supprimées ( ex LED )
+* Home Assistant : nouvelle annonce quand Home Assistant ou le serveur MQTT redémarre
+* MQTT : message JSON invalide ignoré , blocage plus court si le serveur ne répond pas
+
+******************************
+Version 2.0.1
+******************************
+* Code source découpé en plusieurs fichiers ( même fonctionnement )
+* Journal de démarrage : fichier à l'origine d'un redémarrage
+
+******************************
+Version 2.0.0 - interface web V3
+******************************
+* Nouvelle interface web V3 ( 16 Ko , sans dépendance Internet , thème clair / sombre , mobile ) - remplace l'ancienne interface V2 ( vue.js )
+* Mot de passe facultatif pour les réglages , l'envoi de fichiers et l'OTA
+* Luminosité automatique réglable ( mini , maxi , niveau de pleine lumière )
+* Compatibilité ESP32 ( ESP32-WROOM-32 ) en plus de l'ESP8266 , options matérielles regroupées dans include/pins.h
+* Type de matrice réglable dans l'interface ( Réglages , onglet Matériel )
+* Heure d'été / hiver automatique , resynchronisation NTP
+* Sécurité : fichiers de configuration non lisibles par le web , mot de passe MQTT masqué
+* Home Assistant : disponibilité ( LWT ) , identifiants des entités inchangés
+* Corrections : jours d'alarme , port MQTT , débordements mémoire , WiFiManager 2.x , nombreux correctifs
+
 ******************************
 Nouvelle Interface ( vue.js )
 ******************************

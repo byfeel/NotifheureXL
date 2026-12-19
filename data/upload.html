@@ -1,23 +1,21 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-    <title>Config Uploader</title>
-    <link href='main.css' rel='stylesheet' type='text/css'>
-    <meta name="theme-color" content="#8a27de">
-    <meta content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0' name='viewport'>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NotifheureXL - envoi de fichier</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:30px auto;padding:0 16px;color-scheme:light dark}button{padding:8px 18px;margin-top:14px}</style>
 </head>
 <body>
-	<center>
-        <header>
-            <h1>Upload fichier config</h1>
-        </header>
-        <div>
-            <p style="text-align: center ">Cette page vous permet de charger directement le fichier de config dans votre module Notif'Heure</p>
-            <form method="post" enctype="multipart/form-data" style="margin: 0px auto 8px auto" id="form">
-                <input type="file" name="Choose file" accept=".json">
-                <input class="button" type="submit" value="Upload" name="submit">
-            </form>
-        </div>
-	</center>
+<h1>Envoyer un fichier</h1>
+<ul>
+<li><b>Configuration</b> ( .json ) : remplace la configuration, puis le Notifheure redémarre.</li>
+<li><b>Interface web</b> ( index.html.gz, upload.html, favicon.ico ) : sans redémarrage, la configuration est gardée.</li>
+</ul>
+<form method="post" enctype="multipart/form-data">
+<input type="file" name="file" accept=".json,.gz,.html,.ico,.png" required><br>
+<button>Envoyer</button>
+</form>
+<p><a href="/">Retour</a></p>
 </body>
 </html>
