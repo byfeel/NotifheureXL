@@ -5,9 +5,11 @@
 ******************************
 Version 2.0.0 - interface web V3
 ******************************
-* Nouvelle interface web V3 ( 16 Ko , sans dépendance Internet , thème clair / sombre , mobile ) - l'ancienne interface V2 ( vue.js ) reste sur /classic.html
+* Nouvelle interface web V3 ( 16 Ko , sans dépendance Internet , thème clair / sombre , mobile ) - remplace l'ancienne interface V2 ( vue.js )
+* Mot de passe facultatif pour les réglages , l'envoi de fichiers et l'OTA
+* Luminosité automatique réglable ( mini , maxi , niveau de pleine lumière )
 * Compatibilité ESP32 ( ESP32-WROOM-32 ) en plus de l'ESP8266 , options matérielles regroupées dans include/pins.h
-* Type de matrice réglable dans l'interface ( page Matériel )
+* Type de matrice réglable dans l'interface ( Réglages , onglet Matériel )
 * Heure d'été / hiver automatique , resynchronisation NTP
 * Sécurité : fichiers de configuration non lisibles par le web , mot de passe MQTT masqué
 * Home Assistant : disponibilité ( LWT ) , identifiants des entités inchangés

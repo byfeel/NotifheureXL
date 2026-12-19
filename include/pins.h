@@ -20,7 +20,7 @@
 // MATRICES ( obligatoire ) - bus SPI materiel
 // ==================================================================
 // Type de module MAX7219 PAR DEFAUT ( nouvelle installation ou mise a jour depuis 1.1.x ) :
-// il se change ensuite dans l'interface web ( page Matériel ) , sans recompiler.
+// il se change ensuite dans l'interface web ( Réglages , onglet Matériel ) , sans recompiler.
 // Si l'affichage est inversé , en miroir ,
 // les caracteres a l'envers ou dans le desordre , essayer les autres types
 //   MD_MAX72XX::FC16_HW       modules 4 en 1 generiques , puce CMS ( le plus courant )
@@ -32,12 +32,13 @@
 #ifndef HARDWARE_TYPE
   #define HARDWARE_TYPE MD_MAX72XX::FC16_HW
 #endif
-// Cablage ESP8266 ( reglable ensuite dans l'interface web , page Matériel , sans recompiler ) :
+// Cablage ESP8266 ( reglable ensuite dans l'interface web , Réglages puis onglet Matériel , sans recompiler ) :
 //   CABLAGE_V0 0 = cablage actuel ( Notifheure version 1 et suivantes ) : CS sur 15 ( D8 )
 //   CABLAGE_V0 1 = ancien Notifheure , avant la version 1 : CS sur 12 ( D6 )
 //                  ( et fil RX du DFPlayer sur 15 ( D8 ) au lieu de 12 )
 // CABLAGE_V0 n'est que la valeur PAR DEFAUT ( nouvelle installation ou mise a jour depuis 1.x / 2.0.0 ) :
-// si l'afficheur reste noir apres une mise a jour , choisir "ancien Notifheure" dans la page Matériel.
+// si l'afficheur reste eteint ou bloqué sur "Reboot ..." apres une mise a jour , la mise a jour est bien faite :
+// choisir "ancien Notifheure" dans la page Réglages ( onglet Matériel ) de l'interface web.
 #ifndef CABLAGE_V0
   #define CABLAGE_V0 0
 #endif

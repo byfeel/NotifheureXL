@@ -65,8 +65,8 @@ const String espType=ESP_TYPE;
 //***************************
 // admin page config
 //***************************
+// utilisateur "admin" , mot de passe choisi dans l'interface web ( Réglages ) et gardé en EEPROM
 const char* www_username = "admin";
-const char* www_password = "notif";
 
 //*************************************************************
 //**  Paramétre à ajuster en fonction de votre équipement *****
@@ -74,14 +74,7 @@ const char* www_password = "notif";
 //**  voir include/pins.h                                  *****
 //*************************************************************
 
-//************************
-//option NeoPixel
-// Nombre de led si Ring ou strip neopixel en place
-#define LED_COUNT  12
-#define NEOTYPELED NEO_GRB
-//   NEO_GRB     Pixels are wired for GRB bitstream (La plupart des produit neopixel vendu)
-//   NEO_GRBW    Pixels are wired for GRBW bitstream (Si vous avez un neopixel avec Blanc en plus LED RGB + Blanc )
-//   NEO_RGB     Pixels are wired for RGB bitstream (v1 FLORA pixels, not v2) _ Plus rare d'en trouver
+// NeoPixel ( nombre de leds , type ) : voir include/pins.h
 // ************************
 // *********** FIN PIN ****
 // ************************
@@ -228,8 +221,11 @@ struct sHardConfig {
   byte matMark;              // MAT_MARK si matType est valide
   byte cablage;              // ESP8266 : 0 cablage actuel ( CS D8 ) , 1 ancien Notifheure avant V1 ( CS D6 ) , ajouté en 2.0.0
   byte cabMark;              // CAB_MARK si cablage est valide
+  char adminPass[21];        // mot de passe /Config , /Upload et OTA ( vide = pas de protection )
+  byte secMark;              // SEC_MARK si adminPass est valide
 };
 #define CAB_MARK 0x5A
+#define SEC_MARK 0xC3
 #define MAT_MARK 0xA5
 sHardConfig hardConfig;
 
@@ -301,10 +297,13 @@ struct sConfigSys {
   byte horon[2]; 
   byte horoff[2]; 
   int tempoAutoLum;
+  int lumMin;                   // luminosité auto : intensité dans le noir ( 0-15 )
+  int lumMax;                   // luminosité auto : intensité en pleine lumiere ( 0-15 )
+  int lumRef;                   // luminosité auto : valeur lue ( LUMVAL ) en pleine lumiere
 };
 sConfigSys configSys;
 const size_t capacityMQTT = 1536;   // decouverte Home Assistant ( textes copiés dans le document )
-const size_t capacityConfig = 4*JSON_ARRAY_SIZE(2) + JSON_ARRAY_SIZE(6) + 2*JSON_ARRAY_SIZE(8) + JSON_OBJECT_SIZE(140) + 4000;
+const size_t capacityConfig = 4*JSON_ARRAY_SIZE(2) + JSON_ARRAY_SIZE(6) + 2*JSON_ARRAY_SIZE(8) + JSON_OBJECT_SIZE(150) + 4000;
 const size_t capacityHisto =3*JSON_ARRAY_SIZE(10)  + JSON_OBJECT_SIZE(4) + 500;
 const char *fileconfig = "/config/config.json";  // fichier config
 const char *fileHist = "/config/Historique.json";  // fichier history
@@ -909,7 +908,16 @@ if (err) {
  hardConfig.matMark=MAT_MARK;
  hardConfig.cablage=CABLAGE_V0;
  hardConfig.cabMark=CAB_MARK;
+ hardConfig.adminPass[0]=0;
+ hardConfig.secMark=SEC_MARK;
 }
+// mise a jour depuis une version sans mot de passe en EEPROM : pas de protection
+if (hardConfig.secMark != SEC_MARK) {
+  hardConfig.adminPass[0]=0;
+  hardConfig.secMark=SEC_MARK;
+  writeOK=true;
+}
+hardConfig.adminPass[sizeof(hardConfig.adminPass)-1]=0;
 // mise a jour depuis une version sans cablage en EEPROM : valeur de pins.h
 if (hardConfig.cabMark != CAB_MARK || hardConfig.cablage > 1) {
   hardConfig.cablage=CABLAGE_V0;
@@ -1127,6 +1135,9 @@ void loadConfigSys(const char *fileconfig, sConfigSys  &config) {
   config.action[0] = docConfig["ACTION"][0] | 0;
   config.action[1] = docConfig["ACTION"][1] | 0;
   config.tempoAutoLum = docConfig["TEMPOAUTOLUM"] | 20;
+  config.lumMin = constrain(docConfig["LUMMIN"] | 0,0,15);
+  config.lumMax = constrain(docConfig["LUMMAX"] | 15,0,15);
+  config.lumRef = constrain(docConfig["LUMREF"] | 1023,20,1023);
   file.close();
 
 } // fin fonction loadconfig
@@ -1167,6 +1178,9 @@ String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false) {
   dochoff.add(config.horoff[1]);
   docConfig["HOO"]=config.hoo;
   docConfig["TEMPOAUTOLUM"]=config.tempoAutoLum;
+  docConfig["LUMMIN"]=config.lumMin;
+  docConfig["LUMMAX"]=config.lumMax;
+  docConfig["LUMREF"]=config.lumRef;
   //docConfig["DST"]=hardConfig.DST;
   docConfig["TZNAME"]=hardConfig.TZname;
   docConfig["DEBUG"]=config.DEBUG;
@@ -1300,6 +1314,7 @@ String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false) {
   docConfig["NTPOK"]=ntpOK;
   docConfig["TYPEMATRICE"]=String(hardConfig.matType);
   docConfig["CABLAGE"]=hardConfig.cablage;
+  docConfig["SECURE"]=hardConfig.adminPass[0]!=0;   // mot de passe defini ( jamais sa valeur )
   docConfig["XL"]=hardConfig.XL;
   docConfig["MAXDISPLAY"]=hardConfig.maxDisplay;
   docConfig["MAXZONEMSG"]=hardConfig.maxZonesMsg;
@@ -1899,7 +1914,9 @@ uint8_t  lumAuto() {
     if (_photocell) {
     sv=readPhotocell();
     if (configSys.DEBUG) Serial.println("valeur brut "+String(sv));
-    lum= map(sv, 0,1023 , 0, 15);
+    // courbe en racine carrée : plus sensible dans les faibles lumieres , ou la photocellule varie peu
+    float r=(float)constrain(sv,0,configSys.lumRef)/configSys.lumRef;
+    lum=(uint8_t)(configSys.lumMin+(configSys.lumMax-configSys.lumMin)*sqrtf(r)+0.5f);
     }
   else lum=configSys.intensity;
   if (configSys.DEBUG) Serial.println("valeur lum: "+String(lum));
@@ -2192,6 +2209,9 @@ String setConfig(String key,String value) {
         if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,30);upCfg=1;}
         if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,30);upCfg=1;}
         if (key=="typematrice") {optionsNum(&hardConfig.matType,value,0,3);upCfg=2;}
+        if (key=="lummin") {optionsNum(&configSys.lumMin,value,0,15);upCfg=1;}
+        if (key=="lummax") {optionsNum(&configSys.lumMax,value,0,15);upCfg=1;}
+        if (key=="lumref") {optionsNum(&configSys.lumRef,value,20,1023);upCfg=1;}
         if (key=="cablage") {optionsNum(&hardConfig.cablage,value,0,1);upCfg=2;}
         if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg=2;}
         if (key=="tzname") { val=value;
@@ -2248,7 +2268,36 @@ String setConfig(String key,String value) {
         return rep;
 }
 
+// acces protegé ( /Config , /Upload ) : envoie la demande de mot de passe et renvoie false si refusé
+bool webAuth() {
+  if (hardConfig.adminPass[0]==0) return true;        // pas de mot de passe defini
+  if (!server.authenticate(www_username, hardConfig.adminPass)) {
+    // interface web ( en-tete X-UI ) : elle affiche sa propre fenetre de connexion ,
+    // sinon ( page /Upload , curl , box domotique ) : demande standard du navigateur
+    if (server.header("X-UI").length()) server.send(401,"text/plain","Mot de passe requis");
+    else server.requestAuthentication(BASIC_AUTH, "NotifheureXL", "Mot de passe requis");
+    return false;
+  }
+  // le navigateur joint le mot de passe tout seul : on refuse les demandes venant d'un autre site
+  String origin=server.header("Origin");
+  if (origin.length() && origin!="http://"+server.hostHeader() && origin!="https://"+server.hostHeader()) {
+    server.send(403,"text/plain","Origine refusee");
+    return false;
+  }
+  return true;
+}
+
+// changement du mot de passe ( HTTP uniquement , pas par MQTT ) : 4 a 20 caracteres ASCII sans espace , vide = suppression
+bool setAdminPass(const String &value) {
+  if (value.length()>0 && (value.length()<4 || value.length()>20)) return false;
+  for (unsigned int i=0;i<value.length();i++) if (value[i]<33 || value[i]>126) return false;
+  strlcpy(hardConfig.adminPass,value.c_str(),sizeof(hardConfig.adminPass));
+  writeEEPROM();
+  return true;
+}
+
 void handleConfig() {
+  if (!webAuth()) return;
   String rep="Aucune modification";
   String info,key,value;
   bool reboot=false,rst=false;
@@ -2264,6 +2313,11 @@ void handleConfig() {
               if (key=="plain") continue;
               key.toLowerCase();
               value=server.arg(i);
+              if (key=="adminpass") {    // traité a part : jamais affiché en debug
+                if (setAdminPass(value)) {reboot=true;rep=value.length() ? "OK - Mot de passe enregistre - REBOOT -" : "OK - Mot de passe supprime - REBOOT -";}
+                else rep="Erreur , mot de passe : 4 a 20 caracteres sans espace ni accent";
+                continue;
+              }
 
               rep=setConfig(key,value);
 
@@ -2603,12 +2657,8 @@ void Ota(String hostname) {
   // Hostname defaults to esp8266-[ChipID]
 ArduinoOTA.setHostname((const char *)hostname.c_str());
 
-  // No authentication by default
-  // ArduinoOTA.setPassword("admin");
-
-  // Password can be set with it's md5 value as well
-  // MD5(admin) = 21232f297a57a5a743894a0e4a801fc3
-  // ArduinoOTA.setPasswordHash("21232f297a57a5a743894a0e4a801fc3");
+  // meme mot de passe que l'interface web ( espota.py : option -a )
+  if (hardConfig.adminPass[0]) ArduinoOTA.setPassword(hardConfig.adminPass);
 
   ArduinoOTA.onStart([]() {
         String type;
@@ -2636,6 +2686,7 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
     P.print(Notification[1].Notif);
   });
   ArduinoOTA.onError([](ota_error_t error) {
+      if (error==OTA_AUTH_ERROR) return;   // mauvais mot de passe : rien n'a commencé , ne pas redemarrer
       P.print("ER ...");
       delay(500);
       rebootNow(__LINE__);
@@ -2675,6 +2726,15 @@ String readBootLog() {
 void rebootNow(int line) {
   bootLog("REBOOT demande ligne "+String(line)+" heap="+String(ESP.getFreeHeap()));
   platformRestart();
+}
+
+// efface l'ancienne interface web ( V2 , vue.js , environ 320 ko ) si elle est encore presente
+void removeOldUI() {
+  if (!LittleFS.exists("/classic.html")) return;
+  const char* files[]={"/js/about.bcbde33e.js.gz","/js/app.b02d5d90.js.gz","/js/chunk-vendors.8e9dc03f.js.gz",
+    "/css/about.317f8705.css.gz","/css/app.11948f8f.css.gz","/css/chunk-vendors.91841345.css.gz","/locales/en.json","/classic.html"};
+  for (const char* f : files) LittleFS.remove(f);
+  bootLog("ancienne interface web effacee");
 }
 
 // reset parametre wifi , relance AP
@@ -3488,13 +3548,7 @@ void setup() {
    // lecture fichier json dans memoire SPIFFS
    bootLog("===== DEMARRAGE v" _VERSION " raison: "+platformResetReason()+" heap="+String(ESP.getFreeHeap()));
    loadConfigSys(fileconfig, configSys);
-   if (hardConfig.setup) _pagehtml="index.html";
-   else {
-      if (LittleFS.exists("/setup.html")) _pagehtml="setup.html";
-      else _pagehtml="index.html";
-      }
-  
-   //else _pagehtml="setup.html";
+   removeOldUI();
    //Activation led si presente
    Led_out();
  //****************** Etpae 5 ** Reseau WIFI
@@ -3557,20 +3611,9 @@ server.on("/infos", handleRedirectIN);
 server.on("/setup", handleRedirectSE);
 server.on("/timer", handleRedirectTI);
 server.on("/alarm", handleRedirectAL);
- // Gestion securisé page config
- server.on("/setup.html", []() {
-      if (!server.authenticate(www_username, www_password)) {
-     return server.requestAuthentication();
-   }
-      if (!handleFileRead("/setup.html")) {
-     server.send(404, "text/plain", "FileNotFound");
-   }
-    });
     // server upload file
 server.on("/Upload", HTTP_GET, []() {
-      if (!server.authenticate(www_username, www_password)) {
-        return server.requestAuthentication();
-      }
+      if (!webAuth()) return;
       if (!handleFileRead("/upload.html")) {
         server.send(404, "text/plain", "FileNotFound");
 
@@ -3578,6 +3621,7 @@ server.on("/Upload", HTTP_GET, []() {
     });
 
 server.on("/Upload", HTTP_POST, []() {
+      if (!webAuth()) return;   // rien n'a été ecrit ( voir handleFileUpload )
       if (uploadWeb) server.send(200, "text/html", "<html><head><meta charset='utf-8'><meta http-equiv='refresh' content='3; url=/'></head><body><h3>Fichier de l'interface enregistré</h3><p>Retour a l'accueil ...</p></body></html>");
       else server.send ( 200, "text/html", getPage());
     }, handleFileUpload );
@@ -3592,6 +3636,9 @@ server.onNotFound([]() {
 //    server.send(404, "text/plain", "FileNotFound");
 //  }
 //});
+// en-tetes lus : origine de la demande ( webAuth ) et cache du navigateur ( handleFileRead )
+ static const char* hdr[]={"Origin","If-None-Match","X-UI"};
+ server.collectHeaders(hdr,(size_t)3);
  server.begin();
 
 //WebSocketsServer
@@ -4173,7 +4220,7 @@ if (configSys.broker) {
 } // fin loop
 //chargement
 // destination d'un fichier de l'interface web envoyé par /Upload ( "" = refusé )
-// index.html.gz , favicon.ico ... a la racine , *.js.gz dans /js , *.css.gz dans /css
+// index.html.gz , favicon.ico ... a la racine
 String webUploadPath(String name) {
   int sl=name.lastIndexOf('/');
   if (sl>=0) name=name.substring(sl+1);
@@ -4182,8 +4229,6 @@ String webUploadPath(String name) {
   if (name.length()==0 || name.length()>40 || name.indexOf("..")>=0 || name.startsWith(".")) return "";
   String ln=name; ln.toLowerCase();
   if (ln.startsWith("config") || ln.startsWith("bootlog") || ln.startsWith("historique")) return "";
-  if (ln.endsWith(".js.gz") || ln.endsWith(".js")) return "/js/"+name;
-  if (ln.endsWith(".css.gz") || ln.endsWith(".css")) return "/css/"+name;
   if (ln.endsWith(".html.gz") || ln.endsWith(".html") || ln.endsWith(".ico") || ln.endsWith(".png")) return "/"+name;
   return "";
 }
@@ -4195,6 +4240,8 @@ void handleFileUpload() {
   if (upload.status == UPLOAD_FILE_START) {
     String filecfg = upload.filename;
     uploadWeb=false;
+    // mot de passe absent ou faux : fichier ignoré , la reponse 401 est envoyée a la fin
+    if (hardConfig.adminPass[0] && !server.authenticate(www_username, hardConfig.adminPass)) return;
     if (filecfg.endsWith(".json")) {
       filecfg = fileconfig;
       DBG("handleFileUpload Name: "+filecfg);
@@ -4260,8 +4307,12 @@ bool handleFileRead(String path){  // send the right file to the client (if it e
     if(LittleFS.exists(pathWithGz))                          // If there's a compressed version available
       path += ".gz";                                         // Use the compressed version
     File file = LittleFS.open(path, "r");                    // Open the file
-    //size_t sent =
-    server.streamFile(file, contentType);    // Send it to the client
+    // cache du navigateur : icone gardée 7 jours , pages revalidées ( 304 si inchangées )
+    String etag="\""+String((uint32_t)file.size(),HEX)+"-"+String((uint32_t)file.getLastWrite(),HEX)+"\"";
+    server.sendHeader("ETag",etag);
+    server.sendHeader("Cache-Control",path.endsWith(".ico") ? "max-age=604800" : "no-cache");
+    if (server.header("If-None-Match")==etag) server.send(304,contentType,"");
+    else server.streamFile(file, contentType);    // Send it to the client
     file.close();                                          // Close the file again
     DBG(String("\tSent file: ") + path);
     return true;

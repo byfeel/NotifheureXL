@@ -11,12 +11,14 @@ Durée : environ 15 minutes. Le Notifheure est indisponible 2 à 3 minutes.
 ## Ce qui change en 2.0.0
 
 - **Nouvelle interface web V3**, 20 fois plus légère : elle s'affiche en une seconde, même avec un WiFi faible, et ne charge plus rien depuis Internet. Elle a un thème clair ou sombre automatique et s'adapte aux téléphones.
-  - L'ancienne interface (V2) reste disponible à l'adresse `http://<ip>/classic.html`.
+  - Elle remplace l'ancienne interface (V2), qui est supprimée.
 - **Le type de matrice se choisit dans l'interface** (page *Matériel*) : plus besoin de recompiler si l'affichage est inversé.
 - **Compatible ESP32**, en plus de l'ESP8266.
 - **Sécurité** :
   - les fichiers de configuration ne sont plus lisibles depuis le navigateur ;
-  - le mot de passe MQTT n'est plus affiché.
+  - le mot de passe MQTT n'est plus affiché ;
+  - un **mot de passe** peut protéger les réglages, l'envoi de fichiers et les mises à jour par WiFi (facultatif).
+- **Luminosité automatique réglable** : intensité mini, maxi et niveau de pleine lumière (page *Réglages*).
 - **Home Assistant** : les entités passent « indisponible » quand le Notifheure est éteint. Elles gardent les mêmes identifiants : rien à refaire dans Home Assistant.
 - **Corrections** :
   - jours de l'alarme décalés d'un jour ;
@@ -55,7 +57,7 @@ Placez `espota.py` et les fichiers `.bin` **dans un même dossier**, par exemple
 2. Allez dans **Informations**.
 3. Notez :
    - la **version du firmware**. Ce guide a été testé depuis la version **1.1.2**, et convient aux versions **1.1.x**.
-     - **1.0.x** : la même procédure devrait fonctionner. Si le nom, les zones ou le fuseau horaire sont perdus, ressaisissez-les dans la page **Matériel**.
+     - **1.0.x** : la même procédure devrait fonctionner. Si le nom, les zones ou le fuseau horaire sont perdus, ressaisissez-les dans **Réglages** (⚙️), onglet **Matériel**.
      - **0.x** (système de fichiers SPIFFS) : faites une [installation par USB](#installation-par-usb) ;
    - l'**adresse IP**, par exemple `192.168.1.50`. Dans la suite, remplacez `192.168.1.50` par la vôtre.
 
@@ -100,6 +102,8 @@ python espota.py -i 192.168.1.50 -p 8266 -r -f notifheureXL-2.0.0-esp8266-firmwa
 - À la fin (`Success`), le Notifheure redémarre tout seul.
 - **Attendez 30 secondes** avant l'étape suivante.
 
+> **L'afficheur est éteint, ou reste bloqué sur « Reboot ... » ?** Si votre Notifheure date d'avant la version 1, c'est normal : la mise à jour est bien faite, mais l'afficheur est branché sur une autre broche. Vérifiez que l'interface web répond dans le navigateur et continuez le guide. Le réglage se fait à l'[étape 5](#étape-5--vérifier).
+
 Si la commande échoue, voir [En cas de problème](#en-cas-de-problème).
 
 ---
@@ -121,10 +125,9 @@ Attendez la fin et le redémarrage (30 secondes).
 ## Étape 4 : restaurer la configuration
 
 1. Ouvrez `http://192.168.1.50/Upload`
-2. Identifiez-vous : utilisateur **`admin`**, mot de passe **`notif`**.
-3. Cliquez sur « Choisir un fichier » et sélectionnez le **`config.json`** sauvegardé à l'étape 1.
-4. Cliquez sur **Upload**.
-5. Le Notifheure redémarre. Attendez 30 secondes.
+2. Cliquez sur « Choisir un fichier » et sélectionnez le **`config.json`** sauvegardé à l'étape 1.
+3. Cliquez sur **Envoyer**.
+4. Le Notifheure redémarre. Attendez 30 secondes.
 
 La page *Réglages* de la nouvelle interface donne aussi accès à cet import (bouton **Importer…**).
 
@@ -135,20 +138,29 @@ La page *Réglages* de la nouvelle interface donne aussi accès à cet import (b
 Ouvrez `http://192.168.1.50/` : la nouvelle interface s'affiche.
 
 - **Infos** : la version du firmware est **2.0.0** et la version de l'interface **3.0.0**.
-- **Réglages** : vos réglages MQTT, URLs et messages sont revenus.
+- **Réglages** (⚙️), onglet **Paramétrage** : vos réglages MQTT, URLs et messages sont revenus.
 - **Accueil** : la ligne *MQTT* indique le nom de votre serveur avec un point vert.
 - **Home Assistant** : les entités du Notifheure sont de nouveau disponibles, avec les mêmes noms. Aucune configuration n'est à refaire.
+
+**L'afficheur est éteint ou bloqué sur « Reboot ... », mais l'interface web fonctionne ?**
+
+Votre Notifheure a l'ancien câblage (avant la version 1) : le signal CS des matrices est sur la broche D6 au lieu de D8.
+1. allez dans **Réglages** (⚙️), onglet **Matériel**, puis *Câblage de l'afficheur* ;
+2. choisissez **Ancien Notifheure avant la V1 ( CS sur D6 )** ;
+3. cliquez sur **Enregistrer et redémarrer**.
+
+Le réglage est gardé pour les mises à jour suivantes. Il n'existe que sur ESP8266.
 
 **L'affichage est en miroir, inversé ou dans le désordre ?**
 
 La version 2.0.0 utilise par défaut le type de matrice **FC16**, le plus courant. Si le vôtre est différent :
-1. allez dans **Matériel**, puis *Matrices LED*, puis *Type de module* ;
+1. allez dans **Réglages** (⚙️), onglet **Matériel**, puis *Matrices LED*, puis *Type de module* ;
 2. essayez **ICStation**, **Generic** ou **Parola** ;
 3. cliquez sur **Enregistrer et redémarrer**.
 
 Si **tout** l'afficheur est à l'envers (tête en bas), c'est le sens de montage des modules : l'entrée DIN doit être à droite, vu de face.
 
-Pour les mises à jour suivantes, vous pourrez sauvegarder la configuration depuis **Réglages**, avec **Exporter la configuration**. Cet export ne contient pas le mot de passe MQTT : il faudra le ressaisir après un import.
+Pour les mises à jour suivantes, vous pourrez sauvegarder la configuration depuis **Réglages** (⚙️), onglet **Paramétrage**, avec **Exporter la configuration**. Cet export ne contient pas le mot de passe MQTT : il faudra le ressaisir après un import.
 
 ---
 
@@ -214,7 +226,44 @@ python espota.py -i 192.168.1.50 -p 3232 -r -s -f notifheureXL-2.0.0-esp32-littl
 
 ---
 
+## Protéger son Notifheure par un mot de passe (facultatif)
+
+Sans mot de passe, tous les appareils de votre réseau peuvent modifier les réglages du Notifheure.
+
+1. Cliquez sur la roue crantée ⚙️ du menu (**Réglages**), onglet **Paramétrage**, puis *Sécurité*.
+2. Saisissez deux fois un mot de passe de 4 à 20 caractères, sans espace ni accent.
+3. Cliquez sur **Définir le mot de passe**. Le Notifheure redémarre.
+
+Ensuite :
+- le navigateur demande un nom d'utilisateur (**`admin`**) et ce mot de passe pour ouvrir les **Réglages** (⚙️) ou pour envoyer un fichier ;
+- le bouton **Se déconnecter**, en bas des réglages, fait oublier le mot de passe à l'onglet du navigateur ;
+- pour une mise à jour par WiFi, ajoutez l'option `-a` : `python espota.py -i 192.168.1.50 -p 8266 -a MOTDEPASSE -r -f ...` ;
+- les notifications et les options d'affichage envoyées par votre box domotique fonctionnent toujours **sans** mot de passe ;
+- si votre box domotique appelle `/Config`, ajoutez-lui ces identifiants.
+
+Le mot de passe est gardé lors des mises à jour. Il n'est pas chiffré sur le réseau (HTTP) : n'utilisez pas un mot de passe qui sert ailleurs, et n'ouvrez pas le Notifheure sur Internet.
+
+**Mot de passe oublié ?** Branchez le Notifheure en USB et effacez sa configuration matérielle :
+- ESP8266 : `python -m esptool --port COM3 erase_region 0x3FB000 0x1000`
+- ESP32 : `python -m esptool --chip esp32 --port COM3 erase_region 0x9000 0x5000` (efface aussi le WiFi)
+
+Le nom, les zones et le type de matrice seront à ressaisir dans **Réglages** (⚙️), onglet **Matériel**.
+
+---
+
+## Mettre à jour l'interface web seule
+
+À partir de la version 2.0.0, l'interface peut être mise à jour **sans effacer la configuration** et sans redémarrage :
+1. ouvrez `http://192.168.1.50/Upload` ;
+2. envoyez le fichier `index.html.gz` (dossier `data/` du dépôt), sans le décompresser.
+
+---
+
 ## En cas de problème
+
+**L'afficheur est éteint ou bloqué sur « Reboot ... »**
+- Ouvrez l'interface web. Si elle répond, la mise à jour est bien faite : changez le *Câblage de l'afficheur* dans **Réglages** (⚙️), onglet **Matériel** (voir [étape 5](#étape-5--vérifier)).
+- Si elle ne répond pas, suivez « Le Notifheure ne répond plus » ci-dessous.
 
 **`No response from device` / `Listen Failed` (étapes 2 ou 3)**
 - L'ordinateur et le Notifheure doivent être sur le **même réseau** : pas de WiFi invité, pas de VPN actif.
@@ -225,15 +274,21 @@ python espota.py -i 192.168.1.50 -p 3232 -r -s -f notifheureXL-2.0.0-esp32-littl
 - Attendez une minute, puis débranchez et rebranchez-le.
 - S'il n'apparaît toujours pas sur le réseau, faites une [installation par USB](#installation-par-usb). Votre `config.json` sauvegardé reste utilisable (étape 4).
 
+**`Authentication Failed` pendant l'envoi par `espota.py`**
+- Le Notifheure est protégé par un mot de passe : ajoutez `-a MOTDEPASSE` à la commande.
+
+**L'afficheur est trop sombre avec la luminosité automatique**
+- Quand la pièce est bien éclairée, allez dans **Réglages** (⚙️), onglet **Paramétrage**, puis *Luminosité automatique*. Cliquez sur **Utiliser la lumière actuelle**, puis enregistrez.
+
 **La page `/Upload` refuse le fichier**
 - Le fichier doit s'appeler `config.json` (extension `.json`), et non `config.json.txt`.
 - Sous Windows, activez l'affichage des extensions pour le vérifier.
 
 **MQTT ne se connecte pas après la restauration**
-- Dans **Réglages**, puis **MQTT**, ressaisissez le mot de passe et enregistrez.
+- Dans **Réglages** (⚙️), onglet **Paramétrage**, puis **MQTT**, ressaisissez le mot de passe et enregistrez.
 
 **L'heure est fausse**
-- Dans **Matériel**, puis **Horloge**, vérifiez le fuseau horaire, par exemple `Europe/Paris`. Le bouton « Utiliser le fuseau du navigateur » le remplit automatiquement.
+- Dans **Réglages** (⚙️), onglet **Matériel**, puis **Horloge**, vérifiez le fuseau horaire, par exemple `Europe/Paris`. Le bouton « Utiliser le fuseau du navigateur » le remplit automatiquement.
 
 ---
 

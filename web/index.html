@@ -16,13 +16,20 @@ header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var
 header h1{font-size:19px;margin:0;font-weight:600;white-space:nowrap}
 header h1 b{color:var(--er)}
 header .sp{flex:1}
+.login{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.login form{width:100%;max-width:340px}
 header .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{display:flex;gap:2px;overflow-x:auto}
 nav a{padding:7px 11px;border-radius:8px;text-decoration:none;color:var(--mu);font-weight:500;white-space:nowrap;font-size:14px}
 nav a.on{background:var(--in);color:var(--ac)}
+nav svg{display:block;width:20px;height:20px;margin:auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd)}
+.tabs a{flex:1;max-width:220px;padding:10px;text-align:center;text-decoration:none;color:var(--mu);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--ac);border-color:var(--ac)}
 @media (max-width:820px){
  nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);justify-content:space-around;padding:4px;z-index:3}
- nav a{padding:8px 2px;font-size:11px;text-align:center;flex:1}
+ nav a{padding:8px 2px;font-size:11px;text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
+ .tabs a{max-width:none}
  header .nm{font-size:12px}
  main{padding:10px;gap:10px}
  .g2{grid-template-columns:1fr}
@@ -110,10 +117,34 @@ const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const pad=n=>String(n).padStart(2,"0");
 function toast(t,ms){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),ms||2500)}
 function q(o){return Object.keys(o).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(o[k])).join("&")}
+/* mot de passe ( /Config ) : demandé par la page elle-meme , Safari n'ouvre pas sa fenetre pour un fetch.
+   gardé jusqu'a la fermeture de l'onglet */
+let pw="";try{pw=sessionStorage.getItem("pw")||""}catch(e){}
+let pwOk=false; // mot de passe deja accepté : pas de nouvelle verification en changeant d'onglet
+const setPw=v=>{pw=v;pwOk=false;try{sessionStorage.setItem("pw",v)}catch(e){}};
+let asking=null;
+function askPw(bad){
+  return asking||(asking=new Promise(res=>{
+    const d=document.createElement("div");d.className="login";
+    d.innerHTML='<form class="c"><h2>Mot de passe requis</h2><label class="f"><span>Utilisateur</span><input type="text" name="username" value="admin" readonly autocomplete="username"></label><label class="f"><span>Mot de passe</span><input type="password" name="password" id="lpw" maxlength="20" autocomplete="current-password" required></label><p class="hint" id="lbad">'+(bad?"Mot de passe incorrect.":"")+'</p><div class="btns"><button>Valider</button><button type="button" class="sec" id="lno">Annuler</button></div></form>';
+    const end=v=>{d.remove();asking=null;res(v)};
+    document.body.appendChild(d);$("lpw").focus();$("lno").onclick=()=>end(null);
+    d.firstChild.onsubmit=e=>{e.preventDefault();end($("lpw").value)};
+  }));
+}
 async function req(url,opt){
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),(opt&&opt.timeout)||15000);
-  try{const r=await fetch(url,Object.assign({signal:c.signal,cache:"no-store"},opt||{}));if(!r.ok)throw new Error("HTTP "+r.status);return r}
-  finally{clearTimeout(t)}
+  const prot=url.startsWith("/Config");
+  for(let bad=false;;){
+    // mot de passe connu comme necessaire : on le demande sans attendre la reponse ( jusqu'a 5 s si le serveur est occupé )
+    if(prot&&S.SECURE&&!pw){const v=await askPw(bad);if(v===null)throw new Error("Accès refusé : mot de passe requis");setPw(v)}
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),(opt&&opt.timeout)||15000);
+    const headers=Object.assign({},opt&&opt.headers,prot?{"X-UI":"1",Authorization:"Basic "+btoa(unescape(encodeURIComponent("admin:"+pw)))}:{});
+    let r;
+    try{r=await fetch(url,Object.assign({signal:c.signal,cache:"no-store"},opt||{},{headers}))}finally{clearTimeout(t)}
+    if(r.status===401&&prot){bad=!!pw;setPw("");S.SECURE=true;continue} // refusé : oublié et redemandé
+    if(!r.ok)throw new Error(r.status===403?"Accès refusé":"HTTP "+r.status);
+    return r;
+  }
 }
 const getJ=u=>req(u).then(r=>r.json());
 const getT=u=>req(u).then(r=>r.text());
@@ -178,9 +209,9 @@ async function sendConfig(o,needReboot){
   try{
     const r=await postForm("/Config",o);
     if(/erreur/i.test(r)){toast(r,5000)}
-    else if(needReboot||/reboot/i.test(r)){waitReboot(r)}else{toast(r,3500);await load()}
+    else if(needReboot||/reboot/i.test(r)){waitReboot(r)}else{toast(r,3500);dirty=false;await load()}
     return r;
-  }catch(e){toast("Erreur de communication")}
+  }catch(e){toast(/refusé/.test(e.message)?e.message:"Erreur de communication",4000)}
 }
 
 /* ================= PAGES ================= */
@@ -431,7 +462,7 @@ async function searchMdns(){
 }
 
 /* ---------- REGLAGES ---------- */
-P["config"]={nav:"Réglages",html:()=>{
+P["config"]={nav:"Paramétrage",html:()=>{
   const tl=+S.TYPELED,ta=+S.TYPEAUDIO,c=S.btnclic||[0,0,0,0,0,0],act=S.ACTION||[0,0];
   const fxd=["Aucun"].concat(FXLED.slice(0,nbFx(tl)));
   const btn=(n,o)=>`<section class="c"><h2>Bouton ${n}</h2>${["Simple clic","Double clic","Triple clic"].map((l,i)=>F.sel("clic"+(o+i),l,BTN_ACT,c[o+i])).join("")}</section>`;
@@ -461,6 +492,12 @@ P["config"]={nav:"Réglages",html:()=>{
     ${F.range("speed","Vitesse par défaut des notifications",5,100,S.SPEED)}
     <label class="f"><span>Types de notifications gardés dans l'historique</span></label>
     <div class="chips">${FLAGS.map(f=>`<label><input type="checkbox" class="flg" value="${f[0]}"${(S.HFLAG||"").indexOf(f[0])>=0?" checked":""}>${f[1]}</label>`).join("")}</div></section>
+  ${S.PHOTOCELL?`<section class="c"><h2>Luminosité automatique</h2>
+    ${F.range("lummin","Intensité dans le noir",0,15,S.LUMMIN," / 15")}
+    ${F.range("lummax","Intensité en pleine lumière",0,15,S.LUMMAX," / 15")}
+    <label class="f"><span>Valeur du capteur en pleine lumière ( 20 à 1023 )</span><input type="number" name="lumref" id="lumref" min="20" max="1023" value="${esc(S.LUMREF)}" required></label>
+    <div class="btns"><button type="button" class="sec" id="blr">Utiliser la lumière actuelle</button></div>
+    <p class="hint">Afficheur trop sombre en journée : faites ce réglage quand la pièce est bien éclairée.</p></section>`:""}
   <section class="c"><h2>MQTT</h2>
     ${F.sw("broker","Client MQTT",S.BROKER)}<div id="wmq">
     ${F.txt("ipbroker","Adresse du serveur",S.SRVBROKER,' maxlength="50"')}
@@ -484,6 +521,12 @@ P["config"]={nav:"Réglages",html:()=>{
     ${F.sw("debug","Mode debug ( messages détaillés sur le port série )",S.DEBUG)}
     <div class="btns"><button type="button" class="sec" id="bct">Synchroniser l'heure</button><button type="button" class="sec" id="bexp">Exporter la configuration</button>
     <a href="/Upload" class="sec" style="align-self:center">Importer…</a><button type="button" class="dan" id="brb">Redémarrer</button></div></section>
+  <section class="c"><h2>Sécurité</h2>
+    <div class="row"><span>Protection</span><span>${S.SECURE?dot("ok","Mot de passe actif"):dot("wa","Aucun mot de passe")}</span></div>
+    <div class="g2"><label class="f"><span>Nouveau mot de passe</span><input type="password" id="pw1" maxlength="20" autocomplete="new-password"></label>
+    <label class="f"><span>Confirmation</span><input type="password" id="pw2" maxlength="20" autocomplete="new-password"></label></div>
+    <div class="btns"><button type="button" class="sec" id="bpw">${S.SECURE?"Changer":"Définir"} le mot de passe</button>${S.SECURE?'<button type="button" class="dan" id="bpd">Supprimer</button>':""}</div>
+    <p class="hint">Protège les réglages ( Paramétrage et Matériel ), l'envoi de fichiers et la mise à jour par WiFi ( OTA ). Utilisateur : <b>admin</b>. Les notifications et les options d'affichage restent accessibles sans mot de passe.</p></section>
   <section class="c wide"><div class="btns full"><button>Enregistrer les réglages</button></div></section></form>`},
 init(){
   const vis=()=>{$("whoo").style.display=$("hoo").checked?"":"none";$("wmq").style.display=$("broker").checked?"":"none";
@@ -492,7 +535,14 @@ init(){
   $("fc").onchange=vis;vis();
   document.querySelectorAll("[data-json]").forEach(e=>e.oninput=()=>{let ok=true;try{JSON.parse(e.value||"{}")}catch(x){ok=false}e.setCustomValidity(ok?"":"JSON invalide")});
   $("bct").onclick=async()=>{try{toast(await getT("/Config?checktime=1"))}catch(e){toast("Erreur")}};
-  $("brb").onclick=async()=>{if(!confirm("Redémarrer le Notifheure ?"))return;try{await getT("/Config?reboot=true")}catch(e){}waitReboot()};
+  $("brb").onclick=async()=>{if(!confirm("Redémarrer le Notifheure ?"))return;try{await getT("/Config?reboot=true")}catch(e){if(/refusé/.test(e.message)){toast(e.message);return}}waitReboot()};
+  const pwd=async v=>{const r=await sendConfig({adminpass:v},true);if(r&&!/erreur/i.test(r))setPw(v)};
+  $("bpw").onclick=()=>{const a=$("pw1").value,b=$("pw2").value;
+    if(!/^[!-~]{4,20}$/.test(a)){toast("4 à 20 caractères, sans espace ni accent",4000);return}
+    if(a!==b){toast("Les deux mots de passe sont différents",4000);return}
+    if(confirm("Enregistrer ce mot de passe et redémarrer le Notifheure ?"))pwd(a)};
+  if($("bpd"))$("bpd").onclick=()=>{if(confirm("Supprimer le mot de passe et redémarrer le Notifheure ?"))pwd("")};
+  if($("blr"))$("blr").onclick=async()=>{if(await load()){$("lumref").value=Math.max(20,S.LUMVAL);toast("Lumière actuelle : "+S.LUMVAL+" - pensez à enregistrer",4000)}};
   $("bexp").onclick=()=>{const d=Object.assign({},S);d.PBROKER="";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));a.download="config-"+(S.NOM||"notifheure")+".json";a.click();toast("Mot de passe MQTT non exporté")};
   $("fc").onsubmit=ev=>{ev.preventDefault();const f=$("fc");if(!f.reportValidity())return;
     const o={},el=f.elements;
@@ -523,7 +573,7 @@ P["setup"]={nav:"Matériel",html:()=>{
     <p class="hint" id="tzinfo"></p>
     <label class="f"><span>Décalage ( minutes, utilisé si le fuseau est inconnu du firmware )</span><input type="number" name="tzoffset" id="tzoffset" min="-780" max="840" value="${esc(S.TZOFFSET)}"></label>
     <div class="btns"><button type="button" class="sec" id="btz">Utiliser le fuseau du navigateur ( ${esc(browserTz)} )</button></div>
-    <p class="hint">Serveur de temps : ${esc(S.NTPSERVER)} ( modifiable dans Réglages ).</p></section>
+    <p class="hint">Serveur de temps : ${esc(S.NTPSERVER)} ( modifiable dans l'onglet Paramétrage ).</p></section>
   <section class="c"><h2>Matrices LED</h2>
     ${F.range("maxdisplay","Nombre total de matrices",4,64,S.MAXDISPLAY)}
     ${F.range("zonetime","Taille de la zone horloge",4,S.MAXDISPLAY,S.ZONETIME)}
@@ -533,7 +583,7 @@ P["setup"]={nav:"Matériel",html:()=>{
     <div id="wperso">${F.sw("perso","Personnaliser l'ordre des zones",S.PERSO)}<ul class="zl" id="zl"></ul></div>
     ${F.sel("typematrice","Type de module",MATRICE.map((t,i)=>[i,t+(i==1?" ( modules 4 en 1 courants )":"")]),S.TYPEMATRICE)}
     <p class="hint">Si l'affichage est en miroir, inversé ou dans le désordre, essayez un autre type. Si tout est à l'envers, vérifiez plutôt le sens de montage ( entrée DIN à droite, vu de face ).</p>
-    ${S.ESP=="ESP8266"?F.sel("cablage","Câblage de l'afficheur",[[0,"Actuel ( CS sur D8 )"],[1,"Ancien Notifheure avant la V1 ( CS sur D6 )"]],S.CABLAGE)+'<p class="hint">Si l\'afficheur reste noir après une mise à jour, choisissez l\'ancien câblage.</p>':""}</section>
+    ${S.ESP=="ESP8266"?F.sel("cablage","Câblage de l'afficheur",[[0,"Actuel ( CS sur D8 )"],[1,"Ancien Notifheure avant la V1 ( CS sur D6 )"]],S.CABLAGE)+'<p class="hint">Afficheur éteint ou bloqué sur « Reboot ... » après une mise à jour, alors que l\'interface web fonctionne : choisissez l\'autre câblage, puis enregistrez.</p>':""}</section>
   <section class="c"><h2>Options matérielles</h2>
     ${F.sel("typeled","Sortie visuelle"+(S.OPT_SORTIE?"":" · non compilée"),TYPELED,S.TYPELED,S.OPT_SORTIE?"":" disabled")}
     ${F.sel("typeaudio","Sortie son"+(S.OPT_AUDIO?"":" · non compilée"),TYPEAUDIO,S.TYPEAUDIO,S.OPT_AUDIO?"":" disabled")}
@@ -577,16 +627,31 @@ init(){
 function tzOff(tz){const d=new Date();d.setSeconds(0,0);const p={};new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric"}).formatToParts(d).forEach(x=>p[x.type]=+x.value);return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute)-d.getTime())/60000)}
 
 /* ================= ROUTEUR ================= */
-const ROUTES=["","notif","timer","alarm","infos","config","setup"];
-$("nav").innerHTML=ROUTES.map(r=>`<a href="#/${r}" data-r="${r}">${P[r].nav}</a>`).join("");
+const ROUTES=["","notif","timer","alarm","infos"],ADMIN=["config","setup"]; // ADMIN : onglets de la page Réglages ( roue crantée )
+const GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.17-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+$("nav").innerHTML=ROUTES.map(r=>`<a href="#/${r}" data-r="${r}">${P[r].nav}</a>`).join("")+`<a href="#/config" data-r="admin" title="Réglages" aria-label="Réglages">${GEAR}</a>`;
+let dirty=false; // saisie non enregistrée dans l'onglet affiché
+app.addEventListener("change",()=>{dirty=ADMIN.includes(curRoute)});
+const tabs=r=>S.SETUP?`<div class="tabs wide">${ADMIN.map(t=>`<a href="#/${t}"${t===r?' class="on" aria-current="page"':""}>${P[t].nav}</a>`).join("")}</div>`:"";
+const logout=()=>S.SECURE?'<section class="c wide"><div class="btns full" style="margin:0"><button type="button" class="sec" id="blo">Se déconnecter</button></div></section>':"";
 async function route(){
   let r=location.hash.replace(/^#\/?/,"");if(!P[r])r="";
   if(page&&page.leave)page.leave();
+  if($("lno"))$("lno").click(); // fenetre de mot de passe restée ouverte : fermée en changeant de page
   curRoute=r;page=P[r];
-  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.r===r));
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.r===(ADMIN.includes(r)?"admin":r)));
   if(!S.NOM&&!(await load())){app.innerHTML='<section class="c wide">Impossible de joindre le Notifheure. <button onclick="location.reload()">Réessayer</button></section>';return}
   if(!S.SETUP&&r!=="setup"){location.hash="#/setup";return}
-  app.innerHTML=page.html();document.title="NotifheureXL "+(S.NOM||"")+" · "+page.nav;
+  const adm=ADMIN.includes(r);dirty=false;
+  if(adm&&S.SECURE&&!pwOk){ // page Réglages : mot de passe demandé des l'ouverture
+    app.innerHTML='<section class="c wide mu">Vérification du mot de passe...</section>';
+    let ko="";try{await getT("/Config");pwOk=true}catch(e){ko=/refusé/.test(e.message)?e.message:"Erreur de communication"}
+    if(curRoute!==r)return;
+    if(ko){app.innerHTML='<section class="c wide"><h2>Réglages</h2><p>'+esc(ko)+'. Cette page est protégée ( utilisateur : <b>admin</b> ).</p><div class="btns"><button id="bre">Réessayer</button></div></section>';$("bre").onclick=route;return}
+  }
+  app.innerHTML=adm?tabs(r)+page.html()+logout():page.html();document.title="NotifheureXL "+(S.NOM||"")+" · "+page.nav;
+  if($("blo"))$("blo").onclick=()=>{setPw("");location.hash="#/";toast("Déconnecté")};
+  document.querySelectorAll(".tabs a").forEach(a=>a.onclick=e=>{if(dirty&&!a.classList.contains("on")&&!confirm("Les modifications non enregistrées seront perdues. Changer d'onglet ?"))e.preventDefault()});
   if(page.init)page.init();if(page.update)page.update();window.scrollTo(0,0);
 }
 // anciennes adresses ( /opt , /infos ... redirigées par le firmware vers /?page=... )
