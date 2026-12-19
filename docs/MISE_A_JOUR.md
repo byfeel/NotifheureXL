@@ -1,5 +1,7 @@
 # Mettre à jour son Notifheure XL vers la version 2.0.3
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
+
 Ce guide explique comment passer un Notifheure XL **1.1.x** (ESP8266 / Wemos D1 mini) à la version **2.0.3**, par le WiFi (OTA), **sans perdre sa configuration**, ni ses réglages MQTT et Home Assistant.
 
 Il explique aussi comment faire une **première installation par câble USB**, sur ESP8266 ou sur ESP32.
