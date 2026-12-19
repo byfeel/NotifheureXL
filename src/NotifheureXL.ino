@@ -17,6 +17,7 @@
 //********** eeprom / SPIFFS
 #include <EEPROM.h>
 // LittleFS + differences ESP8266 / ESP32 ( wifi , serveur web , mDNS , NTP ... )
+#include <new>         // placement new ( afficheur )
 #include "pins.h"       // brochage selon la carte
 #include "platform.h"
 const String espType=ESP_TYPE;
@@ -225,7 +226,10 @@ struct sHardConfig {
   int typeLED;
   byte matType;              // type de matrice ( MD_MAX72XX::moduleType_t ) , ajouté en 2.0.0
   byte matMark;              // MAT_MARK si matType est valide
+  byte cablage;              // ESP8266 : 0 cablage actuel ( CS D8 ) , 1 ancien Notifheure avant V1 ( CS D6 ) , ajouté en 2.0.0
+  byte cabMark;              // CAB_MARK si cablage est valide
 };
+#define CAB_MARK 0x5A
 #define MAT_MARK 0xA5
 sHardConfig hardConfig;
 
@@ -328,7 +332,9 @@ int currentOffset = OFFSET_VALUE;     // decalage UTC actuel en minutes ( ete/hi
 bool invertUpperZone = false;  // Type ICS ou FC16
 
 // HARDWARE SPI
-MD_Parola P = MD_Parola(HARDWARE_TYPE, CS_PIN, MAX_DEVICES);
+// afficheur créé dans setup() ( createDisplay ) : la broche CS depend du cablage enregistré en EEPROM
+alignas(MD_Parola) static uint8_t parolaMem[sizeof(MD_Parola)];
+MD_Parola &P = *reinterpret_cast<MD_Parola*>(parolaMem);
 
 // Declare votre neopixel Ring
 Adafruit_NeoPixel ring(LED_COUNT, LEDPIN, NEOTYPELED + NEO_KHZ800);
@@ -901,6 +907,14 @@ if (err) {
  hardConfig.typeLED=LED_OUT;
  hardConfig.matType=HARDWARE_TYPE;
  hardConfig.matMark=MAT_MARK;
+ hardConfig.cablage=CABLAGE_V0;
+ hardConfig.cabMark=CAB_MARK;
+}
+// mise a jour depuis une version sans cablage en EEPROM : valeur de pins.h
+if (hardConfig.cabMark != CAB_MARK || hardConfig.cablage > 1) {
+  hardConfig.cablage=CABLAGE_V0;
+  hardConfig.cabMark=CAB_MARK;
+  writeOK=true;
 }
 // mise a jour depuis une version sans type de matrice en EEPROM : valeur de pins.h
 if (hardConfig.matMark != MAT_MARK || hardConfig.matType > MD_MAX72XX::DR1CR1RR1_HW) {
@@ -1285,6 +1299,7 @@ String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false) {
   docConfig["NETOK"]=netOK;
   docConfig["NTPOK"]=ntpOK;
   docConfig["TYPEMATRICE"]=String(hardConfig.matType);
+  docConfig["CABLAGE"]=hardConfig.cablage;
   docConfig["XL"]=hardConfig.XL;
   docConfig["MAXDISPLAY"]=hardConfig.maxDisplay;
   docConfig["MAXZONEMSG"]=hardConfig.maxZonesMsg;
@@ -1375,7 +1390,7 @@ switch (hardConfig.typeAudio) {
         break;
       case 2: // MP3 player
       {
-       audioSerialBegin();
+       audioSerialBegin(pinAudioRx());
        int vol;
         if (action=='P') {
           vol=floor(notifAudio.volume*30/100);
@@ -2177,6 +2192,7 @@ String setConfig(String key,String value) {
         if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,30);upCfg=1;}
         if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,30);upCfg=1;}
         if (key=="typematrice") {optionsNum(&hardConfig.matType,value,0,3);upCfg=2;}
+        if (key=="cablage") {optionsNum(&hardConfig.cablage,value,0,1);upCfg=2;}
         if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg=2;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
@@ -2545,6 +2561,26 @@ void handleNotif() {
 }
 
 // type de matrice choisi dans l'interface ( EEPROM ) , avant chaque P.begin
+// broches selon le cablage enregistré ( ESP8266 ) , fixes sur ESP32
+uint8_t pinCS() {
+#if defined(ESP8266)
+  return hardConfig.cablage ? CS_PIN_V0 : CS_PIN_STD;
+#else
+  return CS_PIN;
+#endif
+}
+uint8_t pinAudioRx() {
+#if defined(ESP8266)
+  return hardConfig.cablage ? AUDIOPINRX_V0 : AUDIOPINRX_STD;
+#else
+  return AUDIOPINRX;
+#endif
+}
+// creation de l'afficheur ( une seule fois , avant toute utilisation de P )
+void createDisplay() {
+  new (parolaMem) MD_Parola(HARDWARE_TYPE, pinCS(), MAX_DEVICES);
+}
+
 void applyMatrixType() {
   P.getGraphicObject()->setModuleType((MD_MAX72XX::moduleType_t)hardConfig.matType);
 }
@@ -3435,6 +3471,7 @@ void setup() {
  String infoSys="OK";
  // Eeprom lecture config
  readEConfig();
+ createDisplay();   // broche CS selon le cablage enregistré
  // options absentes ( include/pins.h ) : ignorées quel que soit le reglage enregistré
  applyHardwareOptions();
  // ******************** init screen --- Start
@@ -3577,7 +3614,7 @@ server.onNotFound([]() {
     {
 
       // liaison serie (pour player )
-     audioSerialBegin();
+     audioSerialBegin(pinAudioRx());
      if (!myDFPlayer.begin(mySoftwareSerial,false)) {  //Utilisation de la liaison serie pour communiquer
      Serial.println("Pb communication:");
      Serial.println("1.SVP verifier connexion serie!");

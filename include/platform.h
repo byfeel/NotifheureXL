@@ -38,11 +38,12 @@
 // Liaison serie DFPlayer ( pins.h doit etre inclus avant ce fichier )
 #if defined(ESP8266)
   static AudioSerialType mySoftwareSerial(AUDIOPINTX, AUDIOPINRX);
-  inline void audioSerialBegin() { mySoftwareSerial.begin(9600); }
+  // txPin : fil RX du DFPlayer , selon le cablage choisi ( page Matériel )
+  inline void audioSerialBegin(int8_t txPin) { mySoftwareSerial.begin(9600, SWSERIAL_8N1, AUDIOPINTX, txPin); }
 #else
   static AudioSerialType mySoftwareSerial(2);   // UART2
   // fil TX du DFPlayer -> AUDIOPINTX ( RX ESP ) , fil RX du DFPlayer -> AUDIOPINRX ( TX ESP )
-  inline void audioSerialBegin() { mySoftwareSerial.begin(9600, SERIAL_8N1, AUDIOPINTX, AUDIOPINRX); }
+  inline void audioSerialBegin(int8_t txPin) { (void)txPin; mySoftwareSerial.begin(9600, SERIAL_8N1, AUDIOPINTX, AUDIOPINRX); }
 #endif
 
 // Identifiant puce ( 24 bits ) - sert aux topics MQTT et a Home Assistant

@@ -32,21 +32,24 @@
 #ifndef HARDWARE_TYPE
   #define HARDWARE_TYPE MD_MAX72XX::FC16_HW
 #endif
-// Cablage ESP8266 :
+// Cablage ESP8266 ( reglable ensuite dans l'interface web , page Matériel , sans recompiler ) :
 //   CABLAGE_V0 0 = cablage actuel ( Notifheure version 1 et suivantes ) : CS sur 15 ( D8 )
 //   CABLAGE_V0 1 = ancien Notifheure , avant la version 1 : CS sur 12 ( D6 )
 //                  ( et fil RX du DFPlayer sur 15 ( D8 ) au lieu de 12 )
-// Peut aussi etre passé a la compilation : build_flags = -DCABLAGE_V0=1
+// CABLAGE_V0 n'est que la valeur PAR DEFAUT ( nouvelle installation ou mise a jour depuis 1.x / 2.0.0 ) :
+// si l'afficheur reste noir apres une mise a jour , choisir "ancien Notifheure" dans la page Matériel.
 #ifndef CABLAGE_V0
   #define CABLAGE_V0 0
 #endif
 #if defined(ESP8266)
   #define CLK_PIN   14  // SCK  ( D5 sur D1 mini )
   #define DATA_PIN  13  // MOSI ( D7 sur D1 mini )
+  #define CS_PIN_STD 15 // CS   ( D8 sur D1 mini ) - cablage actuel
+  #define CS_PIN_V0  12 // CS   ( D6 sur D1 mini ) - ancien Notifheure avant la version 1
   #if CABLAGE_V0
-    #define CS_PIN  12  // CS   ( D6 sur D1 mini ) - ancien Notifheure avant la version 1
+    #define CS_PIN  CS_PIN_V0
   #else
-    #define CS_PIN  15  // CS   ( D8 sur D1 mini )
+    #define CS_PIN  CS_PIN_STD
   #endif
 #elif defined(ESP32)
   #define CLK_PIN   18  // SCK  ( VSPI )
@@ -84,10 +87,12 @@
 // AUDIOPINRX : fil RX du DFPlayer ( DFPlayer uniquement )
 #if defined(ESP8266)
   #define AUDIOPINTX 4    // D2 sur D1 mini
+  #define AUDIOPINRX_STD 12 // D6 sur D1 mini - cablage actuel
+  #define AUDIOPINRX_V0  15 // D8 sur D1 mini - ancien Notifheure avant la version 1 ( echange avec CS )
   #if CABLAGE_V0
-    #define AUDIOPINRX 15 // D8 sur D1 mini - ancien Notifheure avant la version 1
+    #define AUDIOPINRX AUDIOPINRX_V0
   #else
-    #define AUDIOPINRX 12 // D6 sur D1 mini
+    #define AUDIOPINRX AUDIOPINRX_STD
   #endif
 #elif defined(ESP32)
   #define AUDIOPINTX 16   // UART2 RX

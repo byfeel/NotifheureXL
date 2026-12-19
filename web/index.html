@@ -393,7 +393,7 @@ P["infos"]={nav:"Infos",html:()=>{
   ${r("Signal",esc(S.RSSI))}${r("Canal",esc(S.CHANNEL))}${r("MAC routeur",esc(S.BSSID))}${r("MAC",esc(S.MAC))}
   <div class="btns"><button class="sec" id="bm">Rechercher d'autres Notifheure</button></div></section>
   <section class="c"><h2>Affichage</h2>
-  ${r("Type de matrice",esc(MATRICE[S.TYPEMATRICE]||S.TYPEMATRICE))}${r("Nombre de matrices",S.MAXDISPLAY)}${r("Taille zone horloge",S.ZONETIME)}
+  ${r("Type de matrice",esc(MATRICE[S.TYPEMATRICE]||S.TYPEMATRICE))}${S.ESP=="ESP8266"?r("Câblage",S.CABLAGE==1?"ancien ( CS D6 )":"actuel ( CS D8 )"):""}${r("Nombre de matrices",S.MAXDISPLAY)}${r("Taille zone horloge",S.ZONETIME)}
   ${r("Mode XL",onoff(S.XL))}${r("Nombre total de zones",S.TOTALZONE)}${r("Zones supplémentaires",S.MAXZONEMSG)}${r("Numéros des zones",z)}</section>
   <section class="c"><h2>Options</h2>
   ${r("Photocellule",S.PHOTOCELL?dot("ok","Présente"):dot("","Absente"))}${r("Capteur",S.DHT?dot("ok",esc(S.DHTMODEL)):dot("","Absent"))}
@@ -532,7 +532,8 @@ P["setup"]={nav:"Matériel",html:()=>{
     <p class="hint" id="zinfo"></p>
     <div id="wperso">${F.sw("perso","Personnaliser l'ordre des zones",S.PERSO)}<ul class="zl" id="zl"></ul></div>
     ${F.sel("typematrice","Type de module",MATRICE.map((t,i)=>[i,t+(i==1?" ( modules 4 en 1 courants )":"")]),S.TYPEMATRICE)}
-    <p class="hint">Si l'affichage est en miroir, inversé ou dans le désordre, essayez un autre type. Si tout est à l'envers, vérifiez plutôt le sens de montage ( entrée DIN à droite, vu de face ).</p></section>
+    <p class="hint">Si l'affichage est en miroir, inversé ou dans le désordre, essayez un autre type. Si tout est à l'envers, vérifiez plutôt le sens de montage ( entrée DIN à droite, vu de face ).</p>
+    ${S.ESP=="ESP8266"?F.sel("cablage","Câblage de l'afficheur",[[0,"Actuel ( CS sur D8 )"],[1,"Ancien Notifheure avant la V1 ( CS sur D6 )"]],S.CABLAGE)+'<p class="hint">Si l\'afficheur reste noir après une mise à jour, choisissez l\'ancien câblage.</p>':""}</section>
   <section class="c"><h2>Options matérielles</h2>
     ${F.sel("typeled","Sortie visuelle"+(S.OPT_SORTIE?"":" · non compilée"),TYPELED,S.TYPELED,S.OPT_SORTIE?"":" disabled")}
     ${F.sel("typeaudio","Sortie son"+(S.OPT_AUDIO?"":" · non compilée"),TYPEAUDIO,S.TYPEAUDIO,S.OPT_AUDIO?"":" disabled")}
@@ -568,7 +569,7 @@ init(){
   $("fs").oninput=zones;$("fs").onchange=zones;zones();
   $("fs").onsubmit=ev=>{ev.preventDefault();if(!$("fs").reportValidity())return;
     if(!confirm("Enregistrer la configuration matérielle et redémarrer le Notifheure ?"))return;
-    const o={name:el.name.value.trim(),tzname:el.tzname.value.trim(),tzoffset:el.tzoffset.value,xl:el.XL.checked,maxdisplay:el.maxdisplay.value,zonetime:el.zonetime.value,maxzonemsg:el.maxzonemsg.value,perso:el.perso.checked,zp:zp.join(",")+",",typematrice:el.typematrice.value,setup:true};
+    const o={name:el.name.value.trim(),tzname:el.tzname.value.trim(),tzoffset:el.tzoffset.value,xl:el.XL.checked,maxdisplay:el.maxdisplay.value,zonetime:el.zonetime.value,maxzonemsg:el.maxzonemsg.value,perso:el.perso.checked,zp:zp.join(",")+",",typematrice:el.typematrice.value,setup:true};if(el.cablage)o.cablage=el.cablage.value;
     if(S.OPT_SORTIE)o.typeled=el.typeled.value;if(S.OPT_AUDIO)o.typeaudio=el.typeaudio.value;if(S.OPT_BOUTONS){o.btn1=el.btn1.checked;o.btn2=el.btn2.checked}
     sendConfig(o,true);
   };
