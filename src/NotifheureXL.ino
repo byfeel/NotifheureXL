@@ -7,7 +7,7 @@
 // *********  Byfeel 2019 ***********************
 // **********************************************
 #define ARDUINOJSON_USE_LONG_LONG 1
-#define _VERSION "2.0.1"
+#define _VERSION "2.0.2"
 #define _HARDWARE "NotifheureXL"
 #define _VINTERFACE ""
 //**************************
@@ -302,7 +302,7 @@ struct sConfigSys {
   int lumRef;                   // luminosité auto : valeur lue ( LUMVAL ) en pleine lumiere
 };
 sConfigSys configSys;
-const size_t capacityMQTT = 1536;   // decouverte Home Assistant ( textes copiés dans le document )
+const size_t capacityMQTT = 1792;   // decouverte Home Assistant ( textes copiés dans le document )
 const size_t capacityConfig = 4*JSON_ARRAY_SIZE(2) + JSON_ARRAY_SIZE(6) + 2*JSON_ARRAY_SIZE(8) + JSON_OBJECT_SIZE(150) + 4000;
 const size_t capacityHisto =3*JSON_ARRAY_SIZE(10)  + JSON_OBJECT_SIZE(4) + 500;
 const char *fileconfig = "/config/config.json";  // fichier config
@@ -423,7 +423,14 @@ uint32_t manualSyncStart=0;
 #define TOPIC_AVAIL "/availability"
 String availTopic;
 bool checknet=false;
-bool startSend=true;
+// annonce Home Assistant ( mqtt.ino ) , par ordre de priorité
+#define TOPIC_HA_STATUS "homeassistant/status"   // Home Assistant y publie online / offline
+enum { HA_RIEN , HA_ANNONCE , HA_NETTOYAGE , HA_SUPPRIME };
+byte haAction=HA_RIEN;
+unsigned long haAt=0;
+bool haTemp=false;         // temperature / humidité deja annoncées
+bool haHum=false;
+String haAncienPrefixe;    // prefixe precedent , a nettoyer
 String  networkName;
 bool espreboot = false;
 bool uploadWeb = false;   // /Upload : fichier de l'interface web ( pas de reboot )
@@ -595,6 +602,8 @@ void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=
 void getFormatClock(char *psz, bool f = true);
 void cmdLum(bool val,byte I=configSys.intensity);
 void infoSetup(int step,String txt="");
+// mqtt.ino
+void haDemande(byte action,unsigned long delai=0);
 // reseau.ino
 int sendURL(const char *Url,byte n=0);
 void ToBox(const char *Url,byte numero=0);
@@ -687,6 +696,7 @@ if (configSys.broker) {
   MQTTclient.setCallback(MQTTcallback);
   // buffer mqtt
   MQTTclient.setBufferSize(1024);
+  MQTTclient.setSocketTimeout(5);   // broker qui ne repond pas : 5 s au lieu de 15 ( affichage figé )
 }
 //serveur WEB
 //server.on("/Notification",handleNotif); //Gestion des Notifications
@@ -1038,7 +1048,7 @@ void loop() {
           if (v/3 > 12) {
             _photocell=true;
             bootLog("PHOTOCELLULE detectee ( valeur "+String(v/3)+" )");
-            if (configSys.HA && MQTTclient.connected()) MQTTconfig();   // ajoute l'interrupteur lum dans Home Assistant
+            if (configSys.HA) haDemande(HA_ANNONCE);   // ajoute l'interrupteur lum dans Home Assistant
           }
         }
       }
@@ -1226,6 +1236,7 @@ if (configSys.broker) {
   } else {
       // Client connected  - ecoute MQTT active
       MQTTclient.loop();
+      haUpdate();
       }
     }
     // si broker actif

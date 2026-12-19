@@ -668,14 +668,18 @@ String setConfig(String key,String value) {
                     val.toCharArray(configSys.passbroker,sizeof(configSys.passbroker));
                     upCfg=1;
                   }
-        if (key=="prefixha") if (validString(value,1,20))
+        if (key=="prefixha") if (validString(value,1,20) && value!=configSys.prefixdiscovery)
           {  val=value;
+            if (configSys.HA) {      // entités a supprimer sous l'ancien prefixe
+              if (haAncienPrefixe.length()==0) haAncienPrefixe=configSys.prefixdiscovery;
+              haDemande(HA_ANNONCE);
+            }
             val.toCharArray(configSys.prefixdiscovery,sizeof(configSys.prefixdiscovery));
             upCfg=1;
           }
         if (key=="ofh") { configSys.offsetH=value.toFloat();upCfg=1; }
         if (key=="oft") { configSys.offsetT=value.toFloat();upCfg=1; }
-        if (key=="ha") if (optionsBool(&configSys.HA,value)) upCfg=1;
+        if (key=="ha") if (optionsBool(&configSys.HA,value)) { upCfg=1; haAction=HA_RIEN; haDemande(configSys.HA ? HA_ANNONCE : HA_SUPPRIME); }
         if (key=="portbroker") {optionsNum(&configSys.portbroker,value,1,65535);upCfg=1;}
         if (key=="tempobroker") {optionsNum(&configSys.tempobroker,value,20,600);upCfg=1;}
         if (key=="tempoddht") {optionsNum(&configSys.tempDDHT,value,1,120);upCfg=1;}
@@ -738,7 +742,11 @@ String setConfig(String key,String value) {
         if (key=="crtime") {optionsNum(&configSys.CrTime,value,1,120);upCfg=1;}
         if (key=="checktime") {checkntp=true;rep="mise a jour horloge";displayNotif("upTime",zoneTime,2);}
         if (key=="checknet") {testnet();rep=String(netOK);}
-        if (key=="mqttconfig") { MQTTconfig();rep="MQTT -> OK";}
+        if (key=="mqttconfig") {
+          if (!configSys.HA) rep="Home Assistant non activé";
+          else if (!MQTTclient.connected()) rep="MQTT non connecté";
+          else { haDemande(HA_NETTOYAGE); rep="MQTT -> OK"; }
+        }
 
         if (key=="wifireset" && value=="true") {rep="Reset WIFI - reboot";upCfg=9;}
         if (key=="allreset" && value=="true") {rep="Reset usine - reboot -";readEConfig(true);upCfg=9;}

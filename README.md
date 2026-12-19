@@ -1,6 +1,14 @@
 # Notifheure XL
 
-**Mise à jour vers la 2.0.1 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.0.2 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+
+******************************
+Version 2.0.2
+******************************
+* Home Assistant : annonce MQTT revue selon les règles actuelles ( noms , diagnostic , statistiques )
+* Home Assistant : les entités des options retirées sont supprimées ( ex LED )
+* Home Assistant : nouvelle annonce quand Home Assistant ou le serveur MQTT redémarre
+* MQTT : message JSON invalide ignoré , blocage plus court si le serveur ne répond pas
 
 ******************************
 Version 2.0.1

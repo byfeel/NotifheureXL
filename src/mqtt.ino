@@ -14,58 +14,69 @@ String uptostring(long up ) {
       return { (String(days) +"d " + String(hours) +"h " + String(minutes) +"m "+ String(seconds) +"s").c_str() };
 }
 
-//mqtt
+// date de demarrage ( UTC ) , 0 tant que l'heure n'est pas synchronisée
+time_t bootTime() {
+  static time_t boot=0;
+  time_t utc=time(nullptr);
+  if (boot==0 && utc>1600000000) boot=utc-millis()/1000;
+  return boot;
+}
+
+// publication de l'etat ( message retenu : Home Assistant le retrouve apres un redemarrage )
 void MQTTsend() {
-  //update info temp
-      GetTemp();
-  String t;
-//  char topicS[80];
+  GetTemp();   // update info temp
   char buffer[512];
   DynamicJsonDocument docMqtt(768);
- 
   if (_dht) {
-  docMqtt["temperature"] = (String)temperature;
-  if (_hum) docMqtt["humidity"]= (String)humidity;
+    docMqtt["temperature"] = serialized(String(temperature,2));
+    if (_hum) docMqtt["humidity"] = serialized(String(humidity,2));
   }
-  docMqtt["rssi"] = String(WiFi.RSSI());
-  docMqtt["up"] = uptostring(now()-_startTime);
-  docMqtt["ip"] = String(WiFi.localIP().toString());
+  docMqtt["rssi"] = WiFi.RSSI();
+  time_t boot=bootTime();
+  if (boot>0) {
+    char iso[26];
+    strftime(iso,sizeof(iso),"%Y-%m-%dT%H:%M:%S+00:00",gmtime(&boot));
+    docMqtt["up"] = uptostring(time(nullptr)-boot);
+    docMqtt["boot"] = String(iso);
+  }
+  docMqtt["ip"] = WiFi.localIP().toString();
   docMqtt["sec"] = configSys.SEC;
   docMqtt["hor"] = configSys.HOR;
   docMqtt["lum"] = configSys.LUM;
-  //docMqtt["rev"] = configSys.REV;
-  //docMqtt["cr"] = CR;
   // Si led
   if (hardConfig.typeLED >0 ) {
     docMqtt["led"] =configSys.LED;
-    if (configSys.LED)  docMqtt["ledState"] ="on";
-      else docMqtt["ledState"] ="off";
+    docMqtt["ledState"] =configSys.LED ? "on" : "off";
     if (hardConfig.typeLED == 1 || hardConfig.typeLED == 3) {
-    docMqtt["ledint"] =(String)configSys.LEDINT;
-    // home assistant brillance sur 8 bits
-    int brightnessLed=configSys.LEDINT;
-   brightnessLed = map(brightnessLed,0,100,0,255);
-    docMqtt["brightnessLed"] =(String)brightnessLed;
+      docMqtt["ledint"] =configSys.LEDINT;
+      docMqtt["brightnessLed"] =map(configSys.LEDINT,0,100,0,255);   // home assistant : brillance sur 8 bits
     }
   }
   DBG("envoie publication MQTT");
-  //docMqtt["temperature"]=String(temperature);
-  size_t n = serializeJson(docMqtt, buffer);
-  t=topicName+String(TOPIC_STATE);
-  DBG(t);
-  //t.toCharArray(topicS,80);
-  MQTTclient.publish(t.c_str(), buffer,n);
+  serializeJson(docMqtt, buffer);
+  MQTTclient.publish((topicName+TOPIC_STATE).c_str(), buffer, true);
+  // capteur detecté apres la derniere annonce : a ajouter dans Home Assistant
+  if (configSys.HA && haAction==HA_RIEN && ((_dht && !haTemp) || (_hum && !haHum))) haDemande(HA_ANNONCE);
 }
 
 void MQTTcallback(char* topic, byte* payload, unsigned int length) {
 String t;
 t=topic;
-DynamicJsonDocument docMqtt(1024);   // message entrant ( textes non copiés )
-deserializeJson(docMqtt, payload, length);
+// Home Assistant vient de (re)demarrer : nouvelle annonce , avec un delai aleatoire pour menager le broker
+if (t==TOPIC_HA_STATUS) {
+  if (configSys.HA && length==6 && memcmp(payload,"online",6)==0) haDemande(HA_ANNONCE,random(1000,6000));
+  return;
+}
+DynamicJsonDocument docMqtt(1024);   // message entrant ( textes non copiés : ne rien publier avant d'avoir tout lu )
+DeserializationError err=deserializeJson(docMqtt, payload, length);
+if (err) {
+  DBG("Message MQTT ignoré , JSON invalide : "+String(err.c_str()));
+  return;
+}
 String KeyValue,key,val;
 if (configSys.DEBUG)   Serial.println("Message MQTT ["+t+"] ");
 // notification
-if (t.indexOf(TOPIC_NOTIF)>10) {
+if (t==topicName+TOPIC_NOTIF) {
   int  r=0;
   int index=0;
   char split=';';
@@ -98,7 +109,7 @@ if (t.indexOf(TOPIC_NOTIF)>10) {
           }  // fin test message non vide
   } // fin clé message
 } // fin topic messages
-else if (t.indexOf(TOPIC_OPTIONS)>10) {
+else if (t==topicName+TOPIC_OPTIONS) {
  JsonObject root = docMqtt.as<JsonObject>();
   for (JsonPair kv : root) {
       key=kv.key().c_str();
@@ -107,7 +118,7 @@ else if (t.indexOf(TOPIC_OPTIONS)>10) {
       if (key=="LEDINT" ) {
             int valnumber;
             valnumber = atoi(val.c_str());
-            valnumber = map(valnumber,0,255,0,100);
+            if (valnumber>0) valnumber = max(1,(int)map(valnumber,0,255,0,100));   // la plus faible brillance n'eteint pas la led
             val=String(valnumber);
       }
       SetOptions(key,val);
@@ -116,7 +127,7 @@ else if (t.indexOf(TOPIC_OPTIONS)>10) {
       if (upOpt>0) updateOptions();
      
 }
-else if (t.indexOf(TOPIC_CONFIG)>10) {
+else if (t==topicName+TOPIC_CONFIG) {
 
   JsonObject root = docMqtt.as<JsonObject>();
   for (JsonPair kv : root) {
@@ -156,248 +167,183 @@ void MQTTsouscription(String t) {
   } else   if (configSys.DEBUG) Serial.println("Erreur souscription");
 }
 
-void MQTTdevice(JsonDocument &doc) {
-    JsonObject device = doc.createNestedObject("dev");
-    device["ids"]=idNotif;
-    device["mf"]="byfeel";
-    device["mdl"]=String(_HARDWARE)+" - Chip: "+espType+" "+" "+chipID+" ( "+mdnsName+".local )";
-    device["name"]="NotifHeure_"+String(hardConfig.nom);
-    device["sw"]=_VERSION;
-    device["cu"]="http://"+String(WiFi.localIP().toString());
+// ******************************************************************
+// Home Assistant : creation automatique des entités ( MQTT discovery )
+// https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery
+//   <prefixe>/<type>/<id notifheure>/<objet>/config
+//   - message retenu avec la configuration : l'entité est créée ou mise a jour
+//   - message retenu vide : l'entité est supprimée
+// Ne pas changer les uniq_id : Home Assistant perdrait les reglages des utilisateurs
+// ******************************************************************
 
-    //JsonArray cns = device.createNestedArray("cns");
-    //JsonArray cns_ip = cns.createNestedArray();
-    //cns_ip.add("mac");
-    //cns_ip.add("01:02:03:04:05:06");
-
+// demande une annonce , faite par haUpdate dans loop ( jamais pendant la reception d'un message )
+void haDemande(byte action,unsigned long delai) {
+  if (action>haAction) haAction=action;   // la demande la plus complete l'emporte
+  haAt=millis()+delai;
 }
 
-void MQTTconfig() {
-  int buf=100;
-  char topicN[buf];
-  String t="";
-  String tt="";
-  String nomHA="";
-  //preparation json to send
-  tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
-  nomHA="notif_"+String(hardConfig.nom);
-      char buffer[1000];
-      DynamicJsonDocument docMqtt(capacityMQTT);
-      if (_dht) {
-         MQTTdevice(docMqtt);
-      // creation sensor
-      // Creation capteur temperature  topicName+String(TOPIC_STATE)
-      docMqtt["~"]=topicName;
-      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
-      docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
-      // temperature
-      docMqtt["name"] =nomHA+"_T";
-      docMqtt["device_class"] ="temperature";
-      docMqtt["val_tpl"] ="{{ value_json.temperature}}";
-      docMqtt["unit_of_meas"] ="°C";
-      docMqtt["uniq_id"] ="temp_"+idNotif;
-      serializeJson(docMqtt, buffer);
-      t=tt+"/temperature/config";
-      t.toCharArray(topicN,buf);
-      MQTTclient.publish(topicN, buffer,true);
-//    Humidity
-      if (_hum) {
-      docMqtt["name"] =nomHA+"_H";
-      docMqtt["device_class"] ="humidity";
-      docMqtt["val_tpl"] ="{{ value_json.humidity}}";
-      docMqtt["unit_of_meas"] ="%";
-      docMqtt["uniq_id"] ="hum_"+idNotif;
-      serializeJson(docMqtt, buffer);
-      t=tt+"/humidity/config";
-      t.toCharArray(topicN,buf);
-      MQTTclient.publish(topicN, buffer,true);
-      }
-      }
-    // sensor text
-     docMqtt.clear();
-      tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
-      MQTTdevice(docMqtt);
-      docMqtt["~"]=topicName;
-      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
-      docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
-      // signal wifi
-      docMqtt["name"] =nomHA+"_wifi";
-      docMqtt["device_class"] ="signal_strength";
-      docMqtt["val_tpl"] ="{{ value_json.rssi}}";
-      docMqtt["unit_of_meas"] ="dBm";
-      docMqtt["uniq_id"] ="rssi_"+idNotif;;
-       size_t n = serializeJson(docMqtt, buffer);
-      serializeJson(docMqtt, buffer);
-      t=tt+"/wifi/config";
-      t.toCharArray(topicN,buf);
-      MQTTclient.publish(topicN, buffer,n);
-          // uptime
-      docMqtt.clear();
-      tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
-      MQTTdevice(docMqtt);
-      docMqtt["~"]=topicName;
-      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
-      docMqtt["icon"] ="mdi:clock-start";
-      docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
-      docMqtt["name"] =nomHA+"_uptime";
-      docMqtt["val_tpl"] ="{{ value_json.up}}";
- 
-      docMqtt["uniq_id"] ="up_"+idNotif;;
-      n = serializeJson(docMqtt, buffer);
-      serializeJson(docMqtt, buffer);
-      t=tt+"/up/config";
-      t.toCharArray(topicN,buf);
-      MQTTclient.publish(topicN, buffer,n);
-      // uptime
-      docMqtt.clear();
-      tt=String(configSys.prefixdiscovery)+"/sensor/"+idNotif;
-      MQTTdevice(docMqtt);
-      docMqtt["~"]=topicName;
-      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
-      docMqtt["icon"] ="mdi:ip-network";
-      docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
-      docMqtt["name"] =nomHA+"_ip";
-      docMqtt["val_tpl"] ="{{ value_json.ip}}";
- 
-      docMqtt["uniq_id"] ="ip_"+idNotif;;
-      n = serializeJson(docMqtt, buffer);
-      serializeJson(docMqtt, buffer);
-      t=tt+"/ip/config";
-      t.toCharArray(topicN,buf);
-      MQTTclient.publish(topicN, buffer,n);
-    //binary sensor
-    
+String haTopic(const String &prefixe,const char* type,const char* objet) {
+  return prefixe+"/"+type+"/"+idNotif+"/"+objet+"/config";
+}
 
-  //  Switch
-    docMqtt.clear();
-      tt=String(configSys.prefixdiscovery)+"/switch/"+idNotif;
-       MQTTdevice(docMqtt);
-  //switch mqtt secondes
-    docMqtt["~"]=topicName;
-      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
-    docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
-    docMqtt["name"]=nomHA+"_sec";
-    docMqtt["cmd_t"]="~"+String(TOPIC_OPTIONS);
-    docMqtt["val_tpl"] ="{{ value_json.sec }}";
-    docMqtt["stat_on"] =true;
-    docMqtt["stat_off"] =false;
-    docMqtt["pl_on"] ="{'sec':'true'}";
-    docMqtt["pl_off"] ="{'sec':'false'}";
-    docMqtt["uniq_id"] ="sec_"+idNotif;
-     n = serializeJson(docMqtt, buffer);
-    t=tt+"/sec/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
+// supprime une entité
+void haEfface(const String &prefixe,const char* type,const char* objet) {
+  MQTTclient.publish(haTopic(prefixe,type,objet).c_str(),"",true);
+}
 
-    //switch mqtt horloge
-    docMqtt["name"]=nomHA+"_hor";
-    docMqtt["val_tpl"] ="{{ value_json.hor }}";
-    docMqtt["pl_on"] ="{'hor':'true'}";
-    docMqtt["pl_off"] ="{'hor':'false'}";
-    docMqtt["uniq_id"] ="hor_"+idNotif;
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/hor/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
+// crée ou met a jour une entité
+void haPublie(JsonDocument &doc,const char* type,const char* objet) {
+  char buffer[900];
+  size_t n=measureJson(doc);
+  bool ok=false;
+  if (!doc.overflowed() && n<sizeof(buffer)) {
+    serializeJson(doc,buffer);
+    ok=MQTTclient.publish(haTopic(configSys.prefixdiscovery,type,objet).c_str(),buffer,true);
+  }
+  if (!ok) Serial.println(String(F("Home Assistant : annonce impossible "))+type+"/"+objet+" ( "+String(n)+" octets )");
+  yield();
+}
 
-if ( _photocell) {
-        //switch mqtt auto
-    docMqtt["name"]=nomHA+"_lum";
-    docMqtt["val_tpl"] ="{{ value_json.lum }}";
-    docMqtt["pl_on"] ="{'lum':'true'}";
-    docMqtt["pl_off"] ="{'lum':'false'}";
-    docMqtt["uniq_id"] ="lum_"+idNotif;
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/lum/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,true);
+// partie commune : appareil et origine
+void haAppareil(JsonDocument &doc) {
+  doc.clear();
+  JsonObject device = doc.createNestedObject("dev");
+  device["ids"]=idNotif;
+  device["name"]="NotifHeure_"+String(hardConfig.nom);
+  device["mf"]="byfeel";
+  device["mdl"]=_HARDWARE;
+  device["hw"]=espType;
+  device["sn"]=idNotif;
+  device["sw"]=_VERSION;
+  device["cu"]="http://"+WiFi.localIP().toString();
+  JsonObject origine = doc.createNestedObject("o");
+  origine["name"]=_HARDWARE;
+  origine["sw"]=_VERSION;
+  origine["url"]=F("https://github.com/byfeel/NotifheureXL");
+}
+
+// partie commune aux entités. nom : ajouté par Home Assistant apres celui de l'appareil ,
+// nullptr = nom du device_class , traduit dans la langue de l'utilisateur
+void haEntite(JsonDocument &doc,const char* uniq,const __FlashStringHelper* nom,const __FlashStringHelper* tpl) {
+  haAppareil(doc);
+  doc["~"]=topicName;
+  doc["avty_t"]="~" TOPIC_AVAIL;   // en ligne / hors ligne
+  doc["stat_t"]="~" TOPIC_STATE;
+  doc["uniq_id"]=String(uniq)+"_"+idNotif;
+  if (nom) doc["name"]=nom;
+  if (tpl) doc["val_tpl"]=tpl;
+}
+
+// mesure numerique ( avec historique et statistiques )
+void haMesure(JsonDocument &doc,const char* objet,const char* uniq,const __FlashStringHelper* classe,const __FlashStringHelper* unite,const __FlashStringHelper* tpl,int decimales,bool diag) {
+  haEntite(doc,uniq,nullptr,tpl);
+  doc["dev_cla"]=classe;
+  doc["unit_of_meas"]=unite;
+  doc["stat_cla"]="measurement";
+  doc["sug_dsp_prc"]=decimales;
+  if (diag) doc["ent_cat"]="diagnostic";
+  haPublie(doc,"sensor",objet);
+}
+
+// interrupteur : objet = clé dans l'etat et dans les options
+void haInter(JsonDocument &doc,const char* objet,const __FlashStringHelper* nom,const __FlashStringHelper* icone) {
+  String k=objet;
+  haEntite(doc,objet,nom,nullptr);
+  doc["val_tpl"]="{{ 'ON' if value_json."+k+F(" else 'OFF' }}");
+  doc["cmd_t"]="~" TOPIC_OPTIONS;
+  doc["pl_on"]="{\""+k+"\":true}";
+  doc["pl_off"]="{\""+k+"\":false}";
+  doc["stat_on"]="ON";
+  doc["stat_off"]="OFF";
+  doc["ic"]=icone;
+  haPublie(doc,"switch",objet);
+}
+
+// bouton : 3 declencheurs d'automatisation ( simple , double , triple clic ) , supprimés si le bouton est absent
+void haBouton(JsonDocument &doc,int btn,bool present) {
+  const char* types[]={"button_short_press","button_double_press","button_triple_press"};
+  for (int c=1;c<=3;c++) {
+    String objet="btn"+String(btn)+"-"+String(c);
+    if (!present) { haEfface(configSys.prefixdiscovery,"device_automation",objet.c_str()); continue; }
+    haAppareil(doc);
+    doc["atype"]="trigger";
+    doc["t"]=topicName+"/btn"+String(btn);
+    doc["type"]=types[c-1];
+    doc["stype"]="button_"+String(btn);
+    doc["pl"]=String(c);
+    haPublie(doc,"device_automation",objet.c_str());
   }
-if (hardConfig.typeLED >0 ) {
-  docMqtt.clear();
-   tt=String(configSys.prefixdiscovery)+"/light/"+idNotif;
-    MQTTdevice(docMqtt);
-  docMqtt["~"]=topicName;
-      docMqtt["avty_t"]="~"+String(TOPIC_AVAIL);   // en ligne / hors ligne
-  docMqtt["stat_t"] ="~"+String(TOPIC_STATE);
-  docMqtt["name"]=nomHA+"_led";
-  docMqtt["schema"] = "template";
-  docMqtt["cmd_t"]="~"+String(TOPIC_OPTIONS);
-  docMqtt["stat_tpl"] ="{{ value_json.ledState }}";
-  docMqtt["cmd_off_tpl"] ="{'led':'false'}";
-  if (hardConfig.typeLED == 1 || hardConfig.typeLED == 3 ) {
-  docMqtt["cmd_on_tpl"] ="{'led':'true'  {%- if brightness is defined -%},'ledint':'{{ brightness }}' {%- endif -%} }";
-  docMqtt["bri_tpl"] ="{{ value_json.brightnessLed }}";
+}
+
+// supprime toutes les entités du Notifheure
+void haEffaceTout(const String &prefixe) {
+  const char* sensors[]={"temperature","humidity","wifi","up","ip"};
+  const char* switchs[]={"sec","hor","lum"};
+  for (const char* o : sensors) haEfface(prefixe,"sensor",o);
+  for (const char* o : switchs) haEfface(prefixe,"switch",o);
+  haEfface(prefixe,"light","led");
+  for (int b=1;b<=2;b++) for (int c=1;c<=3;c++) haEfface(prefixe,"device_automation",("btn"+String(b)+"-"+String(c)).c_str());
+  haTemp=haHum=false;
+}
+
+// annonce les entités presentes et supprime celles des options retirées.
+// Capteur de temperature et photocellule : un defaut de detection peut etre passager , leurs entités
+// ne sont supprimées que si l'option n'est pas compilée ou sur demande ( nettoyage , bouton de l'interface web )
+void MQTTconfig(bool nettoyage) {
+  DynamicJsonDocument doc(capacityMQTT);
+  const String prefixe=configSys.prefixdiscovery;
+  // capteur de temperature
+  if (_dht) {
+    haMesure(doc,"temperature","temp",F("temperature"),F("°C"),F("{{ value_json.temperature | default(none) }}"),1,false);
+    haTemp=true;
+  } else if (nettoyage || !OPT_HOME) { haEfface(prefixe,"sensor","temperature"); haTemp=false; }
+  if (_hum) {
+    haMesure(doc,"humidity","hum",F("humidity"),F("%"),F("{{ value_json.humidity | default(none) }}"),0,false);
+    haHum=true;
+  } else if (nettoyage || !OPT_HOME) { haEfface(prefixe,"sensor","humidity"); haHum=false; }
+  // diagnostic
+  haMesure(doc,"wifi","rssi",F("signal_strength"),F("dBm"),F("{{ value_json.rssi }}"),0,true);
+  haEntite(doc,"up",F("Dernier démarrage"),F("{{ value_json.boot | default(none) }}"));
+  doc["dev_cla"]=F("timestamp");
+  doc["ent_cat"]=F("diagnostic");
+  haPublie(doc,"sensor","up");
+  haEntite(doc,"ip",F("Adresse IP"),F("{{ value_json.ip }}"));
+  doc["ic"]=F("mdi:ip-network");
+  doc["ent_cat"]=F("diagnostic");
+  haPublie(doc,"sensor","ip");
+  // interrupteurs
+  haInter(doc,"sec",F("Secondes"),F("mdi:timer-outline"));
+  haInter(doc,"hor",F("Horloge"),F("mdi:clock-digital"));
+  if (_photocell) haInter(doc,"lum",F("Luminosité automatique"),F("mdi:brightness-auto"));
+  else if (nettoyage || !OPT_PHOTOCELL) haEfface(prefixe,"switch","lum");
+  // sortie visuelle
+  if (hardConfig.typeLED>0) {
+    haEntite(doc,"led",F("LED"),nullptr);
+    doc["schema"]="template";
+    doc["cmd_t"]="~" TOPIC_OPTIONS;
+    doc["stat_tpl"]=F("{{ value_json.ledState }}");
+    doc["cmd_off_tpl"]=F("{\"led\":false}");
+    if (hardConfig.typeLED == 1 || hardConfig.typeLED == 3) {
+      doc["cmd_on_tpl"]=F("{\"led\":true{% if brightness is defined %},\"ledint\":{{ brightness }}{% endif %}}");
+      doc["bri_tpl"]=F("{{ value_json.brightnessLed }}");
+    } else doc["cmd_on_tpl"]=F("{\"led\":true}");
+    haPublie(doc,"light","led");
+  } else haEfface(prefixe,"light","led");
+  haBouton(doc,1,hardConfig.btn1);
+  haBouton(doc,2,hardConfig.btn2);
+}
+
+// traite la demande en cours ( a appeler dans loop , broker connecté )
+void haUpdate() {
+  if (haAction==HA_RIEN || (long)(millis()-haAt)<0) return;
+  byte action=haAction;
+  haAction=HA_RIEN;
+  if (haAncienPrefixe.length()) { haEffaceTout(haAncienPrefixe); haAncienPrefixe=""; }   // prefixe modifié
+  if (action==HA_SUPPRIME) haEffaceTout(configSys.prefixdiscovery);
+  else if (configSys.HA) {
+    MQTTconfig(action==HA_NETTOYAGE);
+    MQTTsend();   // etat a jour pour les entités annoncées
   }
-  else docMqtt["cmd_on_tpl"] ="{'led':'true'}";
-  docMqtt["uniq_id"] ="led_"+idNotif;
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/led/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-  }
-  if (hardConfig.btn1 ) {
-    // Si bouton 1
-    // '{"automation_type":"trigger","device":{"identifiers":["0AFFD234"],"name":"Bouton 1"}, "topic": "MQTT_button/button1", "payload":"PRESS", "type": "button_short_press", "subtype": "button_1"}'
-    docMqtt.clear();
-     MQTTdevice(docMqtt);
-    tt=String(configSys.prefixdiscovery)+"/device_automation/"+idNotif+"/boutons";
-    tt=String(configSys.prefixdiscovery)+"/device_automation/"+idNotif;
-    docMqtt["atype"]="trigger";
-    docMqtt["t"]=String(topicName+"/btn1");
-    docMqtt["stype"]="button_1";
-    // simple clic
-    docMqtt["type"]="button_short_press";
-    docMqtt["pl"]="1";
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/btn1-1"+"/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-        // Double clic
-    docMqtt["type"]="button_double_press";
-    docMqtt["pl"]="2";
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/btn1-2"+"/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-        // triple clic
-    docMqtt["type"]="button_triple_press";
-    docMqtt["pl"]="3";
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/btn1-3"+"/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-  }
-  if ( hardConfig.btn2 ) {
-    // si bouton 2
-        docMqtt.clear();
-     MQTTdevice(docMqtt);
-    tt=String(configSys.prefixdiscovery)+"/device_automation/"+idNotif;
-    docMqtt["atype"]="trigger";
-    docMqtt["t"]=String(topicName+"/btn2");
-    docMqtt["stype"]="button_2";
-    // simple clic
-    docMqtt["type"]="button_short_press";
-    docMqtt["pl"]="1";
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/btn2-1"+"/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-        // Double clic
-    docMqtt["type"]="button_double_press";
-    docMqtt["pl"]="2";
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/btn2-2"+"/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-        // Triple clic
-    docMqtt["type"]="button_triple_press";
-    docMqtt["pl"]="3";
-    n = serializeJson(docMqtt, buffer);
-    t=tt+"/btn2-3"+"/config";
-    t.toCharArray(topicN,buf);
-    MQTTclient.publish(topicN, buffer,n);
-  }
-  startSend=false;
 }
 
 boolean MQTTconnect() {
@@ -426,8 +372,11 @@ boolean MQTTconnect() {
       // souscription config
         t=topicName+String(TOPIC_CONFIG);
         MQTTsouscription(t);
-    // envoie de la config auto à la premiere connection
-    if (startSend && configSys.HA) MQTTconfig();
+      // annonce a chaque connexion ( broker redemarré sans ses messages retenus ) , puis etat
+        if (configSys.HA) {
+          MQTTsouscription(TOPIC_HA_STATUS);
+          haDemande(HA_ANNONCE);
+        } else MQTTsend();
 
     } else {  // si erreur connexion
         statebroker=false;
