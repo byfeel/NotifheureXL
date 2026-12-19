@@ -2,6 +2,8 @@
 
 **Mise à jour vers la 2.0.3 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
+**Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
+
 ******************************
 Version 2.0.3
 ******************************
