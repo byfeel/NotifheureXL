@@ -350,4 +350,4 @@ tools/build_release.sh
 
 - Les fichiers sont créés dans `release/<version>/` : à joindre à une *Release* GitHub. Le dossier `release/` n'est pas suivi par git.
 - La version vient de `_VERSION` dans `src/NotifheureXL.ino`.
-- L'interface `data/index.html.gz` est régénérée à partir de `web/index.html`.
+- L'interface `data/index.html.gz` est régénérée à partir de `web/index.html` et des langues de `web/langues/` ( `python3 tools/build_web.py` ).

@@ -17,8 +17,8 @@ OUT="release/$VER"
 rm -rf "$OUT" && mkdir -p "$OUT"
 echo "== NotifheureXL $VER"
 
-# l'interface web : data/index.html.gz est la version compressee de web/index.html
-gzip -9 -n -c web/index.html > data/index.html.gz
+# l'interface web : web/ + web/langues/ -> data/
+python3 tools/build_web.py
 
 for ENV in d1_mini esp32dev; do
   "$PIO" run -e "$ENV" >/dev/null

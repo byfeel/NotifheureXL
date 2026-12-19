@@ -9,6 +9,8 @@
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
 
+**Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
+
 ******************************
 Version 2.0.3
 ******************************

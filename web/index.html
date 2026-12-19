@@ -25,12 +25,24 @@ nav a.on{background:var(--in);color:var(--ac)}
 nav svg{display:block;width:20px;height:20px;margin:auto}
 nav a{position:relative}
 nav a.maj:after{content:"";position:absolute;top:5px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:var(--wa)}
+nav button{padding:7px 9px;background:none;flex:none}
+.flag{display:inline-block;width:24px;height:16px;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px var(--bd);vertical-align:middle;font-size:11px;line-height:16px;text-align:center;color:var(--tx)}
+.flag svg{display:block;width:24px;height:16px}
+#lmenu{position:fixed;z-index:8;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;min-width:170px}
+#lmenu button{display:flex;align-items:center;gap:9px;background:none;color:var(--tx);text-align:left;font-weight:500}
+#lmenu button.on{background:var(--in);color:var(--ac)}
+.file{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;cursor:pointer;position:relative}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file .fb{padding:9px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--in);font-weight:600}
+.file input:focus-visible+.fb{outline:2px solid var(--ac)}
+#uname{word-break:break-all}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd)}
 .tabs a{flex:1;max-width:220px;padding:10px;text-align:center;text-decoration:none;color:var(--mu);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs a.on{color:var(--ac);border-color:var(--ac)}
 @media (max-width:820px){
  nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);justify-content:space-around;padding:4px;z-index:3}
  nav a{padding:8px 2px;font-size:11px;text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
+ nav button{padding:8px 6px}
  .tabs a{max-width:none}
  header .nm{font-size:12px}
  main{padding:10px;gap:10px}
@@ -103,16 +115,29 @@ pre,code{font-size:12px;background:var(--in);border-radius:6px;padding:1px 4px;w
   <span class="sp"></span>
   <nav id="nav"></nav>
 </header>
-<div id="err">Notifheure injoignable - nouvelle tentative...</div>
-<main id="app"><section class="c wide mu">Chargement...</section></main>
+<div id="err"></div>
+<main id="app"><section class="c wide mu">...</section></main>
 <div id="toast"></div>
 <div id="wait"><div id="waitTxt"></div></div>
 <script>
 "use strict";
-const UI_VERSION="3.1.0";
+const UI_VERSION="3.2.0";
 const $=id=>document.getElementById(id);
 const app=$("app");
 let S={},page=null,curRoute="",clockBase=0,clockAt=0;
+
+/* ---------- langues ----------
+   un fichier par langue dans web/langues/ , integrés ici par tools/build_web.py ( voir web/langues/LISEZMOI.md )
+   T("texte français",valeurs) : traduction dans la langue affichée , sinon anglais , sinon français ; {0} {1} = valeurs
+   N("texte") ou N([...]) : texte français traduit plus tard , sert seulement a le signaler a l'outil */
+const LANGS=/*LANGUES*/{};
+const N=x=>x;
+let lang="fr";
+const brut=k=>{const l=LANGS[lang],e=LANGS.en;return lang==="fr"?k:(l&&l.textes[k])||(e&&e.textes[k])||k};
+const T=(k,...a)=>a.length?brut(k).replace(/\{(\d)\}/g,(m,i)=>a[i]===undefined?m:a[i]):brut(k);
+// choix memorisé dans ce navigateur , sinon langue du navigateur , sinon anglais
+const langChoix=()=>{try{const l=localStorage.getItem("lang");return LANGS[l]?l:""}catch(e){return ""}};
+const langAuto=()=>{const l=String(navigator.language||"").toLowerCase().split("-")[0];return LANGS[l]?l:LANGS.en?"en":"fr"};
 
 /* ---------- outils ---------- */
 const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -128,23 +153,23 @@ let asking=null;
 function askPw(bad){
   return asking||(asking=new Promise(res=>{
     const d=document.createElement("div");d.className="login";
-    d.innerHTML='<form class="c"><h2>Mot de passe requis</h2><label class="f"><span>Utilisateur</span><input type="text" name="username" value="admin" readonly autocomplete="username"></label><label class="f"><span>Mot de passe</span><input type="password" name="password" id="lpw" maxlength="20" autocomplete="current-password" required></label><p class="hint" id="lbad">'+(bad?"Mot de passe incorrect.":"")+'</p><div class="btns"><button>Valider</button><button type="button" class="sec" id="lno">Annuler</button></div></form>';
+    d.innerHTML='<form class="c"><h2>'+T("Mot de passe requis")+'</h2><label class="f"><span>'+T("Utilisateur")+'</span><input type="text" name="username" value="admin" readonly autocomplete="username"></label><label class="f"><span>'+T("Mot de passe")+'</span><input type="password" name="password" id="lpw" maxlength="20" autocomplete="current-password" required></label><p class="hint" id="lbad">'+(bad?T("Mot de passe incorrect."):"")+'</p><div class="btns"><button>'+T("Valider")+'</button><button type="button" class="sec" id="lno">'+T("Annuler")+'</button></div></form>';
     const end=v=>{d.remove();asking=null;res(v)};
     document.body.appendChild(d);$("lpw").focus();$("lno").onclick=()=>end(null);
     d.firstChild.onsubmit=e=>{e.preventDefault();end($("lpw").value)};
   }));
 }
 async function req(url,opt){
-  const prot=url.startsWith("/Config");
+  const prot=/^\/(Config|Upload)/.test(url);
   for(let bad=false;;){
     // mot de passe connu comme necessaire : on le demande sans attendre la reponse ( jusqu'a 5 s si le serveur est occupé )
-    if(prot&&S.SECURE&&!pw){const v=await askPw(bad);if(v===null)throw new Error("Accès refusé : mot de passe requis");setPw(v)}
+    if(prot&&S.SECURE&&!pw){const v=await askPw(bad);if(v===null)throw new Error(N("Accès refusé : mot de passe requis"));setPw(v)}
     const c=new AbortController(),t=setTimeout(()=>c.abort(),(opt&&opt.timeout)||15000);
     const headers=Object.assign({},opt&&opt.headers,prot?{"X-UI":"1",Authorization:"Basic "+btoa(unescape(encodeURIComponent("admin:"+pw)))}:{});
     let r;
     try{r=await fetch(url,Object.assign({signal:c.signal,cache:"no-store"},opt||{},{headers}))}finally{clearTimeout(t)}
     if(r.status===401&&prot){bad=!!pw;setPw("");S.SECURE=true;continue} // refusé : oublié et redemandé
-    if(!r.ok)throw new Error(r.status===403?"Accès refusé":"HTTP "+r.status);
+    if(!r.ok)throw new Error(r.status===403?N("Accès refusé"):"HTTP "+r.status);
     return r;
   }
 }
@@ -152,29 +177,33 @@ const getJ=u=>req(u).then(r=>r.json());
 const getT=u=>req(u).then(r=>r.text());
 const postForm=(u,o)=>req(u,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:q(o)}).then(r=>r.text());
 // heure du Notifheure : epoch "local" -> affichage en UTC pour ne pas decaler deux fois
-const fT=new Intl.DateTimeFormat("fr-FR",{timeZone:"UTC",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-const fD=new Intl.DateTimeFormat("fr-FR",{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"});
-const fS=new Intl.DateTimeFormat("fr-FR",{timeZone:"UTC",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"});
+let LOC="fr-FR",fT,fD,fS; // selon la langue , voir setLang
+function formats(){
+  const f=o=>new Intl.DateTimeFormat(LOC,Object.assign({timeZone:"UTC"},o)),d="2-digit";
+  fT=f({hour:d,minute:d,second:d});fD=f({weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  fS=f({day:d,month:d,year:d,hour:d,minute:d});
+}
 const dt=e=>e?fS.format(new Date(e*1000)):"-";
-function dur(s){s=Math.max(0,s|0);const d=s/86400|0,h=s%86400/3600|0,m=s%3600/60|0;return (d?d+" j ":"")+(d||h?h+" h ":"")+m+" min"}
+function dur(s){s=Math.max(0,s|0);const d=s/86400|0,h=s%86400/3600|0,m=s%3600/60|0;return (d?d+" "+T("j")+" ":"")+(d||h?h+" h ":"")+m+" min"}
 const dot=(c,t)=>'<span class="dot '+c+'"></span>'+t;
-const onoff=b=>b?dot("ok","Activé"):dot("","Désactivé");
+const onoff=b=>b?dot("ok",T("Activé")):dot("",T("Désactivé"));
 
-/* ---------- listes ( reprises de l'interface d'origine ) ---------- */
-const ZONES=["Zone horloge","Zone XL haute","Zone message","Zone notification 2","Zone notification 3","Zone notification 4","Zone notification 5","Zone notification 6","Zone notification 7"];
-const COLORS=["Blanc","Rouge","Bleu","Vert","Jaune","Orange","Violet","Rose"];
-const FXLED=["On","Flash","Respire","Arc en ciel","Cycle couleur","Cycle couleur continu","Cycle On puis Off"];
-const MUSIC=["Aucune","Mission Impossible","Star Wars","Indiana Jones","The Pink Panther","The Addams Family","The Exorcist","The Simpsons","Tetris","Arkanoid","Super Mario","X-Files","Axel F","PacMan","Dambusters","Muppet Show","James Bond","Take On Me","A-Team","Top Gun","Les Schtroumpfs","The Sting","Looney Tunes","20th Century Fox","Le bon, la brute et le truand","Retour vers le futur"];
-const URLS=["Aucune","Url Action 1","Url Action 2","Url Action 3"];
-const BTN_ACT=["Aucune","Afficher / masquer les secondes","Afficher / masquer l'horloge","Luminosité mini / maxi / auto","Allumer / éteindre la LED","Historique des messages","Afficher / masquer le minuteur","Démarrer le minuteur","Url Action 1","Url Action 2","Url Action 3"];
-const TYPELED=["Aucune","LED / veilleuse","Relais","Anneau / ruban Neopixel"];
-const TYPEAUDIO=["Aucun","HP / Buzzer","Lecteur MP3 DFPlayer","Relais"];
+/* ---------- listes ( reprises de l'interface d'origine ) ----------
+   textes en français , traduits a l'affichage par T() */
+const ZONES=N(["Zone horloge","Zone XL haute","Zone message","Zone notification 2","Zone notification 3","Zone notification 4","Zone notification 5","Zone notification 6","Zone notification 7"]);
+const COLORS=N(["Blanc","Rouge","Bleu","Vert","Jaune","Orange","Violet","Rose"]);
+const FXLED=N(["On","Flash","Respire","Arc en ciel","Cycle couleur","Cycle couleur continu","Cycle On puis Off"]);
+const MUSIC=["Aucune","Mission Impossible","Star Wars","Indiana Jones","The Pink Panther","The Addams Family","The Exorcist","The Simpsons","Tetris","Arkanoid","Super Mario","X-Files","Axel F","PacMan","Dambusters","Muppet Show","James Bond","Take On Me","A-Team","Top Gun",N("Les Schtroumpfs"),"The Sting","Looney Tunes","20th Century Fox",N("Le bon, la brute et le truand"),N("Retour vers le futur")];
+const URLS=N(["Aucune","Url Action 1","Url Action 2","Url Action 3"]);
+const BTN_ACT=N(["Aucune","Afficher / masquer les secondes","Afficher / masquer l'horloge","Luminosité mini / maxi / auto","Allumer / éteindre la LED","Historique des messages","Afficher / masquer le minuteur","Démarrer le minuteur","Url Action 1","Url Action 2","Url Action 3"]);
+const TYPELED=N(["Aucune","LED / veilleuse","Relais","Anneau / ruban Neopixel"]);
+const TYPEAUDIO=N(["Aucun","HP / Buzzer","Lecteur MP3 DFPlayer","Relais"]);
 const MATRICE=["Generic","FC16","Parola","ICStation"];
-const NTYPES=[["0","Défilement"],["1","Info"],["2","Fixe"],["3","Pacman"],["4","Flèche"],["5","Roll"],["6","Effet personnalisé"],["7","Animation"]];
+const NTYPES=N([["0","Défilement"],["1","Info"],["2","Fixe"],["3","Pacman"],["4","Flèche"],["5","Roll"],["6","Effet personnalisé"],["7","Animation"]]);
 const FX=["PRINT","SCROLL_LEFT","SCROLL_UP_LEFT","SCROLL_DOWN_LEFT","SCROLL_UP","GROW_UP","SCAN_HORIZ","BLINDS","WIPE","SCAN_VERTX","SLICE","FADE","OPENING_CURSOR","NO_EFFECT","SPRITE","CLOSING","SCAN_VERT","WIPE_CURSOR","SCAN_HORIZX","DISSOLVE","MESH","OPENING","CLOSING_CURSOR","GROW_DOWN","SCROLL_DOWN","SCROLL_DOWN_RIGHT","SCROLL_UP_RIGHT","SCROLL_RIGHT","RANDOM"];
-const ANIM=["Pacman","Flèche 1","Roll 1","Marcheur","Space invader","Chevron","Coeur","Bateau à vapeur","Voilier","Boule de feu","Fusée","Ligne","Vague","Fantôme pacman","Flèche 2","Roll 2"];
-const FLAGS=[["N","Notifications"],["I","Important"],["F","Fix ou Info"],["Q","MQTT"],["J","Jeedom / HTTP"],["A","Avec animation"],["X","Avec effet"],["S","Système"],["D","Défaut"]];
-const DAYS=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"]; // ALDAY[1..7] = weekday() : 1 = dimanche
+const ANIM=N(["Pacman","Flèche 1","Roll 1","Marcheur","Space invader","Chevron","Coeur","Bateau à vapeur","Voilier","Boule de feu","Fusée","Ligne","Vague","Fantôme pacman","Flèche 2","Roll 2"]);
+const FLAGS=N([["N","Notifications"],["I","Important"],["F","Fix ou Info"],["Q","MQTT"],["J","Jeedom / HTTP"],["A","Avec animation"],["X","Avec effet"],["S","Système"],["D","Défaut"]]);
+const DAYS=N(["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"]); // ALDAY[1..7] = weekday() : 1 = dimanche
 
 /* effets LED disponibles selon la sortie ( 1 : LED , 2 : relais , 3 : neopixel ) */
 const nbFx=tl=>tl==1?3:tl==2?1:tl==3?7:0;
@@ -183,7 +212,7 @@ const zoneName=(t,xl)=>ZONES[t+(!xl&&t>0?1:0)]||("Zone "+t);
 function zoneList(){const n=(S.XL?(+S.MAXZONEMSG)+1:+S.MAXZONEMSG),r=[];for(let t=0;t<=n;t++)r.push([S.PERSO&&S.ZP?S.ZP[t]:t,zoneName(t,S.XL)]);return r}
 
 /* ---------- champs de formulaire ---------- */
-const opts=(list,val)=>list.map((o,i)=>{const v=Array.isArray(o)?o[0]:i,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(String(v)===String(val)?" selected":"")+">"+esc(t)+"</option>"}).join("");
+const opts=(list,val)=>list.map((o,i)=>{const v=Array.isArray(o)?o[0]:i,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(String(v)===String(val)?" selected":"")+">"+esc(T(t))+"</option>"}).join("");
 const F={
   sw:(n,l,v,x)=>'<label class="sw"><span>'+l+'</span><input type="checkbox" name="'+n+'" id="'+n+'"'+(v?" checked":"")+(x||"")+"></label>",
   sel:(n,l,list,v,x)=>'<label class="f"><span>'+l+'</span><select name="'+n+'" id="'+n+'"'+(x||"")+">"+opts(list,v)+"</select></label>",
@@ -199,88 +228,88 @@ async function load(){
 }
 async function opt(o,quiet){
   try{const r=await getT("/Options?"+q(o));if(!quiet)toast(r);await load();if(page&&page.update)page.update()}
-  catch(e){toast("Erreur de communication")}
+  catch(e){toast(T("Erreur de communication"))}
 }
 async function waitReboot(msg){
-  $("wait").style.display="flex";$("waitTxt").innerHTML=esc(msg||"Redémarrage du Notifheure...")+"<br><span class=mu>la page se rechargera automatiquement</span>";
+  $("wait").style.display="flex";$("waitTxt").innerHTML=esc(T(msg||"Redémarrage du Notifheure..."))+"<br><span class=mu>"+T("la page se rechargera automatiquement")+"</span>";
   await new Promise(r=>setTimeout(r,6000));
   for(let i=0;i<30;i++){try{await req("/getInfo",{timeout:3000});location.reload();return}catch(e){await new Promise(r=>setTimeout(r,3000))}}
-  $("waitTxt").textContent="Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.";
+  $("waitTxt").textContent=T("Le Notifheure ne répond pas. Vérifiez son alimentation et son WiFi, puis rechargez la page.");
 }
 async function sendConfig(o,needReboot){
   try{
     const r=await postForm("/Config",o);
-    if(/erreur/i.test(r)){toast(r,5000)}
-    else if(needReboot||/reboot/i.test(r)){waitReboot(r)}else{toast(r,3500);dirty=false;await load()}
+    if(/erreur/i.test(r)){toast(T(r),5000)}
+    else if(needReboot||/reboot/i.test(r)){waitReboot(r)}else{toast(T(r),3500);dirty=false;await load()}
     return r;
-  }catch(e){toast(/refusé/.test(e.message)?e.message:"Erreur de communication",4000)}
+  }catch(e){toast(T(/refusé/.test(e.message)?e.message:"Erreur de communication"),4000)}
 }
 
 /* ================= PAGES ================= */
 const P={};
 
 /* ---------- ACCUEIL ---------- */
-P[""]={nav:"Accueil",html:()=>`
-<section class="c"><h2>Horloge</h2>
+P[""]={nav:N("Accueil"),html:()=>`
+<section class="c"><h2>${T("Horloge")}</h2>
   <div class="big" id="heure">--:--:--</div><div class="mu" id="date"></div>
-  <div class="row" style="margin-top:8px"><span>Fuseau</span><span id="tz"></span></div>
-  <div class="row"><span>En marche depuis</span><span id="up"></span></div>
-  <div class="row"><span>Minuteur</span><span id="crst"></span></div>
-  <div class="row"><span>Alarme</span><span id="alst"></span></div>
+  <div class="row" style="margin-top:8px"><span>${T("Fuseau")}</span><span id="tz"></span></div>
+  <div class="row"><span>${T("En marche depuis")}</span><span id="up"></span></div>
+  <div class="row"><span>${T("Minuteur")}</span><span id="crst"></span></div>
+  <div class="row"><span>${T("Alarme")}</span><span id="alst"></span></div>
 </section>
-<section class="c" id="cHome"><h2>Capteur</h2>
+<section class="c" id="cHome"><h2>${T("Capteur")}</h2>
   <div class="big" id="temp">--</div><div class="mu" id="hum"></div>
-  <div class="row" style="margin-top:8px"><span>Modèle</span><span id="model"></span></div>
-  <div class="row"><span>État</span><span id="hstat"></span></div>
+  <div class="row" style="margin-top:8px"><span>${T("Modèle")}</span><span id="model"></span></div>
+  <div class="row"><span>${T("État")}</span><span id="hstat"></span></div>
 </section>
-<section class="c"><h2>Connexion</h2>
+<section class="c"><h2>${T("Connexion")}</h2>
   <div class="row"><span>WiFi</span><span id="wifi"></span></div>
-  <div class="row"><span>Adresse IP</span><span id="ip"></span></div>
-  <div class="row"><span>Internet</span><span id="net"></span></div>
-  <div class="row"><span>Synchro heure</span><span id="ntp"></span></div>
+  <div class="row"><span>${T("Adresse IP")}</span><span id="ip"></span></div>
+  <div class="row"><span>${T("Internet")}</span><span id="net"></span></div>
+  <div class="row"><span>${T("Synchro heure")}</span><span id="ntp"></span></div>
   <div class="row"><span>MQTT</span><span id="mqtt"></span></div>
 </section>
-<section class="c"><h2>Affichage</h2>
-  ${F.sw("HOR","Horloge",S.HOR)}${F.sw("SEC","Secondes",S.SEC)}
-  <div id="wDDHT">${F.sw("DDHT","Température sur la matrice",S.DDHT)}</div>
-  <div id="wLUM">${F.sw("LUM","Luminosité automatique",S.LUM)}</div>
-  ${F.range("INT","Luminosité",0,15,S.INTENSITY," / 15")}
-  <div id="wLED">${F.sw("LED","LED / veilleuse",S.LED)}${F.range("LEDINT","Intensité LED",0,100,S.LEDINT," %")}
-  <div id="wCOL">${F.sel("COLOR","Couleur",COLORS,S.COLOR)}</div></div>
+<section class="c"><h2>${T("Affichage")}</h2>
+  ${F.sw("HOR",T("Horloge"),S.HOR)}${F.sw("SEC",T("Secondes"),S.SEC)}
+  <div id="wDDHT">${F.sw("DDHT",T("Température sur la matrice"),S.DDHT)}</div>
+  <div id="wLUM">${F.sw("LUM",T("Luminosité automatique"),S.LUM)}</div>
+  ${F.range("INT",T("Luminosité"),0,15,S.INTENSITY," / 15")}
+  <div id="wLED">${F.sw("LED",T("LED / veilleuse"),S.LED)}${F.range("LEDINT",T("Intensité LED"),0,100,S.LEDINT," %")}
+  <div id="wCOL">${F.sel("COLOR",T("Couleur"),COLORS,S.COLOR)}</div></div>
 </section>
-<section class="c"><h2>Notification rapide</h2>
-  <form id="fq"><input type="text" id="qmsg" maxlength="200" placeholder="Message à afficher" required>
-  <div class="btns full"><button>Envoyer</button><a href="#/notif" class="sec" style="align-self:center;margin-left:4px">Plus d'options ›</a></div></form>
+<section class="c"><h2>${T("Notification rapide")}</h2>
+  <form id="fq"><input type="text" id="qmsg" maxlength="200" placeholder="${T("Message à afficher")}" required>
+  <div class="btns full"><button>${T("Envoyer")}</button><a href="#/notif" class="sec" style="align-self:center;margin-left:4px">${T("Plus d'options ›")}</a></div></form>
 </section>
-<section class="c"><h2>Dernières notifications</h2><table id="hist"><tr><td class="mu">Chargement...</td></tr></table></section>`,
+<section class="c"><h2>${T("Dernières notifications")}</h2><table id="hist"><tr><td class="mu">${T("Chargement...")}</td></tr></table></section>`,
 init(){
   ["HOR","SEC","DDHT","LUM","LED"].forEach(k=>$(k).onchange=e=>opt({[k]:e.target.checked}));
   $("INT").onchange=e=>opt({INT:e.target.value});
   $("LEDINT").onchange=e=>opt({LEDINT:e.target.value});
   $("COLOR").onchange=e=>opt({COLOR:e.target.value});
   $("fq").onsubmit=async ev=>{ev.preventDefault();const m=$("qmsg").value.trim();if(!m)return;
-    try{await getT("/Notification?"+q({msg:m}));toast("Notification envoyée");$("qmsg").value="";setTimeout(loadHisto,1500)}catch(e){toast("Erreur d'envoi")}};
+    try{await getT("/Notification?"+q({msg:m}));toast(T("Notification envoyée"));$("qmsg").value="";setTimeout(loadHisto,1500)}catch(e){toast(T("Erreur d'envoi"))}};
   loadHisto();
 },
 update(){
   tick();
   $("tz").textContent=(S.TZNAME||"")+" (UTC"+(S.TZOFFSET>=0?"+":"")+(S.TZOFFSET/60)+")";
   $("up").textContent=dur(S.UPTIME);
-  $("crst").innerHTML=S.MINUTEUR>0?dot(S.CRSTOP?"wa":"ok",(S.CRSTOP?"en pause · ":"")+Math.ceil(S.MINUTEUR/60)+" min restantes"):dot("","Arrêté");
-  $("alst").innerHTML=S.REV?dot("ok",pad(S.TIMEREV[0])+":"+pad(S.TIMEREV[1])):dot("","Inactive");
+  $("crst").innerHTML=S.MINUTEUR>0?dot(S.CRSTOP?"wa":"ok",(S.CRSTOP?T("en pause")+" · ":"")+T("{0} min restantes",Math.ceil(S.MINUTEUR/60))):dot("",T("Arrêté"));
+  $("alst").innerHTML=S.REV?dot("ok",pad(S.TIMEREV[0])+":"+pad(S.TIMEREV[1])):dot("",T("Inactive"));
   if(!S.OPT_HOME)$("cHome").style.display="none";
   $("temp").textContent=S.DHT?(+S.TEMP).toFixed(1)+" °C":"--";
-  $("hum").textContent=S.DHT?(S.HUM?"Humidité "+Math.round(S.HUM)+" %":"")+(S.HI?" · ressenti "+(+S.HI).toFixed(1)+" °C":""):"Aucune mesure";
-  $("model").textContent=S.DHT?S.DHTMODEL||"-":"Absent"; // sans capteur le firmware donne quand meme un modele
-  $("hstat").innerHTML=!S.DHT?dot("","Non détecté"):dot(S.DHTSTATUS==="OK"?"ok":"er",esc(S.DHTSTATUS||"-"));
+  $("hum").textContent=S.DHT?(S.HUM?T("Humidité")+" "+Math.round(S.HUM)+" %":"")+(S.HI?" · "+T("ressenti")+" "+(+S.HI).toFixed(1)+" °C":""):T("Aucune mesure");
+  $("model").textContent=S.DHT?S.DHTMODEL||"-":T("Absent"); // sans capteur le firmware donne quand meme un modele
+  $("hstat").innerHTML=!S.DHT?dot("",T("Non détecté")):dot(S.DHTSTATUS==="OK"?"ok":"er",esc(S.DHTSTATUS||"-"));
   const r=parseInt(S.RSSI)||-100,n=r>=-60?4:r>=-67?3:r>=-75?2:r>=-85?1:0;
   let b='<span class="bars">';for(let i=1;i<=4;i++)b+='<i class="'+(i<=n?"on":"")+'" style="height:'+(i*25)+'%"></i>';
-  $("wifi").innerHTML=b+"</span>"+esc(S.SSID)+' <span class="mu">'+r+" dBm"+(n<2?" · signal faible":"")+"</span>";
+  $("wifi").innerHTML=b+"</span>"+esc(S.SSID)+' <span class="mu">'+r+" dBm"+(n<2?" · "+T("signal faible"):"")+"</span>";
   $("ip").innerHTML=esc(S.IP)+' <span class="mu">'+esc(S.MDNS)+"</span>";
-  $("net").innerHTML=S.NETOK?dot("ok","OK"):dot("er","Hors ligne");
-  $("ntp").innerHTML=S.NTPOK?dot("ok",dt(S.LASTSYNCHRO)):dot("wa","En attente");
-  $("mqtt").innerHTML=!S.BROKER?dot("","Désactivé"):S.STATEBROKER?dot("ok",esc(S.SRVBROKER)):dot("er","Déconnecté");
-  $("SEC").previousElementSibling.textContent="Secondes"+(S.SEC&&S.ZONETIME<5&&(S.REV||S.MINUTEUR>0)?" ( masquées : "+(S.MINUTEUR>0?"minuteur en cours":"alarme active")+" )":"");
+  $("net").innerHTML=S.NETOK?dot("ok","OK"):dot("er",T("Hors ligne"));
+  $("ntp").innerHTML=S.NTPOK?dot("ok",dt(S.LASTSYNCHRO)):dot("wa",T("En attente"));
+  $("mqtt").innerHTML=!S.BROKER?dot("",T("Désactivé")):S.STATEBROKER?dot("ok",esc(S.SRVBROKER)):dot("er",T("Déconnecté"));
+  $("SEC").previousElementSibling.textContent=T("Secondes")+(S.SEC&&S.ZONETIME<5&&(S.REV||S.MINUTEUR>0)?" ( "+(S.MINUTEUR>0?T("masquées : minuteur en cours"):T("masquées : alarme active"))+" )":"");
   ["HOR","SEC","DDHT","LUM","LED"].forEach(k=>{const e=$(k);if(document.activeElement!==e)e.checked=!!S[k]});
   $("wDDHT").style.display=S.DHT||S.DDHT?"":"none";
   $("wLUM").style.display=S.PHOTOCELL?"":"none";
@@ -293,14 +322,14 @@ async function loadHisto(tbl,max){
   const t=$(tbl||"hist");if(!t)return;
   try{
     const h=await getJ("/getInfo?HISTO=1");
-    if(!h.index){t.innerHTML='<tr><td class="mu">Aucune notification</td></tr>';return}
-    let s="<tr><th>Date</th><th>Message</th><th>Type</th></tr>";
+    if(!h.index){t.innerHTML='<tr><td class="mu">'+T("Aucune notification")+'</td></tr>';return}
+    let s="<tr><th>"+T("Date")+"</th><th>"+T("Message")+"</th><th>"+T("Type")+"</th></tr>";
     for(let i=0;i<h.index&&i<(max||8);i++){
       const f=typeof h.flag[i]==="number"?String.fromCharCode(h.flag[i]):h.flag[i],fl=(FLAGS.find(x=>x[0]===f)||[f,f])[1];
-      s+="<tr><td class=mu>"+dt(h.date[i])+"</td><td>"+esc(h.notif[i])+"</td><td class=mu>"+esc(fl)+"</td></tr>";
+      s+="<tr><td class=mu>"+dt(h.date[i])+"</td><td>"+esc(h.notif[i])+"</td><td class=mu>"+esc(T(fl))+"</td></tr>";
     }
     t.innerHTML=s;
-  }catch(e){t.innerHTML='<tr><td class="mu">Historique indisponible</td></tr>'}
+  }catch(e){t.innerHTML='<tr><td class="mu">'+T("Historique indisponible")+'</td></tr>'}
 }
 function tick(){
   if(!clockBase||!$("heure"))return;
@@ -309,24 +338,24 @@ function tick(){
 }
 
 /* ---------- NOTIFICATION ---------- */
-P["notif"]={nav:"Notifier",html:()=>{
+P["notif"]={nav:N("Notifier"),html:()=>{
   const z=zoneList(),def=(z.find(x=>x[1]==="Zone message")||z[0])[0],tl=+S.TYPELED,ta=+S.TYPEAUDIO;
   const fxl=FXLED.slice(0,nbFx(tl)).map((t,i)=>[i+1,t]);
-  return `<section class="c wide"><h2>Envoyer une notification</h2><form id="fn">
-  <label class="f"><span>Message</span><input type="text" name="msg" id="msg" maxlength="200" minlength="1" required placeholder="Message à afficher"></label>
-  <div class="g2">${F.sel("nzo","Zone",z,def)}${F.sel("type","Animation / effet",NTYPES,0)}</div>
-  <div id="wpause">${F.range("pause","Pause ( secondes )",0,60,S.PAUSE," s")}</div>
-  <div id="wfio">${F.sel("fio","Effet",FX.map((t,i)=>[i,t]),1)}</div>
-  <div id="wanim">${F.sel("anim","Animation",ANIM.map((t,i)=>[i,t]),0)}</div>
-  ${F.range("cycle","Répétitions",1,100,1)}
-  <label class="sw"><span>Important ( gardé dans l'historique comme important )</span><input type="checkbox" id="imp"></label>
-  ${tl>0?`<label class="sw"><span>Notification visuelle ( ${esc(TYPELED[tl])} )</span><input type="checkbox" id="vis"></label>
-  <div id="wvis" class="g2">${F.sel("ledfx","Effet visuel",fxl,1)}<div id="wcol">${F.sel("color","Couleur LED",COLORS,S.FXCOLOR)}</div>
-  <div id="wloop">${F.range("loop","Répétition de l'effet",1,10,1)}</div>${tl!=2?F.range("ledlum","Intensité",1,100,100," %"):""}</div>`:""}
-  ${ta>0?`<label class="sw"><span>Notification sonore ( ${esc(TYPEAUDIO[ta])} )</span><input type="checkbox" id="aud"></label>
-  <div id="waud">${ta==1?F.sel("num","Mélodie",MUSIC.map((t,i)=>[i,t]).slice(1),1):F.range("audio","Volume",0,100,S.VOLUME," %")}</div>`:""}
-  <div class="btns"><button>Envoyer</button></div></form></section>
-  <section class="c wide"><h2>Historique</h2><table id="hist2"></table></section>`},
+  return `<section class="c wide"><h2>${T("Envoyer une notification")}</h2><form id="fn">
+  <label class="f"><span>${T("Message")}</span><input type="text" name="msg" id="msg" maxlength="200" minlength="1" required placeholder="${T("Message à afficher")}"></label>
+  <div class="g2">${F.sel("nzo",T("Zone"),z,def)}${F.sel("type",T("Animation / effet"),NTYPES,0)}</div>
+  <div id="wpause">${F.range("pause",T("Pause ( secondes )"),0,60,S.PAUSE," s")}</div>
+  <div id="wfio">${F.sel("fio",T("Effet"),FX.map((t,i)=>[i,t]),1)}</div>
+  <div id="wanim">${F.sel("anim",T("Animation"),ANIM.map((t,i)=>[i,t]),0)}</div>
+  ${F.range("cycle",T("Répétitions"),1,100,1)}
+  <label class="sw"><span>${T("Important ( gardé dans l'historique comme important )")}</span><input type="checkbox" id="imp"></label>
+  ${tl>0?`<label class="sw"><span>${T("Notification visuelle")} ( ${esc(T(TYPELED[tl]))} )</span><input type="checkbox" id="vis"></label>
+  <div id="wvis" class="g2">${F.sel("ledfx",T("Effet visuel"),fxl,1)}<div id="wcol">${F.sel("color",T("Couleur LED"),COLORS,S.FXCOLOR)}</div>
+  <div id="wloop">${F.range("loop",T("Répétition de l'effet"),1,10,1)}</div>${tl!=2?F.range("ledlum",T("Intensité"),1,100,100," %"):""}</div>`:""}
+  ${ta>0?`<label class="sw"><span>${T("Notification sonore")} ( ${esc(T(TYPEAUDIO[ta]))} )</span><input type="checkbox" id="aud"></label>
+  <div id="waud">${ta==1?F.sel("num",T("Mélodie"),MUSIC.map((t,i)=>[i,t]).slice(1),1):F.range("audio",T("Volume"),0,100,S.VOLUME," %")}</div>`:""}
+  <div class="btns"><button>${T("Envoyer")}</button></div></form></section>
+  <section class="c wide"><h2>${T("Historique")}</h2><table id="hist2"></table></section>`},
 init(){
   const vis=()=>{const t=$("type").value;$("wpause").style.display=t=="1"?"":"none";$("wfio").style.display=t=="6"?"":"none";$("wanim").style.display=t=="7"?"":"none";
     if($("vis")){$("wvis").style.display=$("vis").checked?"":"none";const f=+$("ledfx").value;$("wcol").style.display=(f==1||f==4)?"none":"";$("wloop").style.display=(f==1||f==6)?"none":""}
@@ -342,24 +371,24 @@ init(){
     if($("aud")&&$("aud").checked){if($("num"))o.num=$("num").value;else o.audio=$("audio").value}
     if($("imp").checked)o.important=1;
     o.type=t; // en dernier : "anim" force le type 7
-    try{await getT("/Notification?"+q(o));toast("Notification envoyée");setTimeout(()=>loadHisto("hist2",10),1500)}catch(e){toast("Erreur d'envoi")}
+    try{await getT("/Notification?"+q(o));toast(T("Notification envoyée"));setTimeout(()=>loadHisto("hist2",10),1500)}catch(e){toast(T("Erreur d'envoi"))}
   };
   loadHisto("hist2",10);
 }};
 
 /* ---------- MINUTEUR ---------- */
-P["timer"]={nav:"Minuteur",html:()=>`
-<section class="c"><h2>Minuteur</h2>
+P["timer"]={nav:N("Minuteur"),html:()=>`
+<section class="c"><h2>${T("Minuteur")}</h2>
   <div class="huge" id="crv">--:--</div><div class="mu" id="crs"></div>
-  ${F.range("crmin","Durée",1,240,S.CRTIME||5," min")}
-  <div class="btns"><button id="crgo">Démarrer</button><button class="dan" id="crstop">Arrêter</button><button class="sec" id="crpause">Pause</button><button class="sec" id="crshow">Masquer</button></div>
+  ${F.range("crmin",T("Durée"),1,240,S.CRTIME||5," min")}
+  <div class="btns"><button id="crgo">${T("Démarrer")}</button><button class="dan" id="crstop">${T("Arrêter")}</button><button class="sec" id="crpause">${T("Pause")}</button><button class="sec" id="crshow">${T("Masquer")}</button></div>
 </section>
-<section class="c"><h2>Effets en fin de minuteur</h2>
-  <div class="row"><span>Message</span><span>${esc(S.MSGMINUT)}</span></div>
-  <div class="row"><span>Notification visuelle</span><span>${S.CRFX?esc(FXLED[S.CRFX-1]||S.CRFX):"Aucune"}</span></div>
-  <div class="row"><span>Notification sonore</span><span>${esc(MUSIC[S.CRFXSOUND]||"Aucune")}</span></div>
-  <div class="row"><span>Url action</span><span>${esc(URLS[(S.ACTION||[0])[0]]||"Aucune")}</span></div>
-  <p class="mu">Modifiable dans <a href="#/config">Réglages</a>.</p>
+<section class="c"><h2>${T("Effets en fin de minuteur")}</h2>
+  <div class="row"><span>${T("Message")}</span><span>${esc(S.MSGMINUT)}</span></div>
+  <div class="row"><span>${T("Notification visuelle")}</span><span>${S.CRFX?esc(T(FXLED[S.CRFX-1]||S.CRFX)):T("Aucune")}</span></div>
+  <div class="row"><span>${T("Notification sonore")}</span><span>${esc(T(MUSIC[S.CRFXSOUND]||"Aucune"))}</span></div>
+  <div class="row"><span>${T("Url action")}</span><span>${esc(T(URLS[(S.ACTION||[0])[0]]||"Aucune"))}</span></div>
+  <p class="mu">${T("Modifiable dans")} <a href="#/config">${T("Réglages")}</a>.</p>
 </section>`,
 init(){
   $("crgo").onclick=()=>opt({MIN:$("crmin").value*60});
@@ -371,40 +400,40 @@ init(){
 update(){
   const run=S.MINUTEUR>0;
   $("crv").textContent=run?pad(S.MINUTEUR/60|0)+":"+pad(S.MINUTEUR%60):"--:--";
-  $("crs").textContent=run?(S.CRSTOP?"En pause":"En cours")+(S.CR?"":" · masqué sur la matrice"):"Arrêté";
-  $("crpause").textContent=S.CRSTOP?"Reprendre":"Pause";$("crpause").disabled=!run;$("crstop").disabled=!run;
-  $("crshow").textContent=S.CR?"Masquer":"Afficher";
+  $("crs").textContent=run?(S.CRSTOP?T("En pause"):T("En cours"))+(S.CR?"":" · "+T("masqué sur la matrice")):T("Arrêté");
+  $("crpause").textContent=S.CRSTOP?T("Reprendre"):T("Pause");$("crpause").disabled=!run;$("crstop").disabled=!run;
+  $("crshow").textContent=S.CR?T("Masquer"):T("Afficher");
 },
 leave(){clearInterval(this.t)}};
 
 /* ---------- ALARME ---------- */
-P["alarm"]={nav:"Alarme",html:()=>`
-<section class="c"><h2>Alarme</h2>
+P["alarm"]={nav:N("Alarme"),html:()=>`
+<section class="c"><h2>${T("Alarme")}</h2>
   <div class="huge" id="alv">--:--</div><div class="mu" id="als"></div>
-  <label class="f"><span>Heure de l'alarme</span><input type="time" id="altime" value="${pad(S.TIMEREV[0])}:${pad(S.TIMEREV[1])}"></label>
-  <div class="btns"><button id="alon">Activer</button><button class="dan" id="aloff">Désactiver</button></div>
-  <label class="f"><span>Jours de déclenchement</span></label>
-  <div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" class="ald" value="${d+1}"${S.ALDAY[d+1]?" checked":""}>${DAYS[d]}</label>`).join("")}</div>
+  <label class="f"><span>${T("Heure de l'alarme")}</span><input type="time" id="altime" value="${pad(S.TIMEREV[0])}:${pad(S.TIMEREV[1])}"></label>
+  <div class="btns"><button id="alon">${T("Activer")}</button><button class="dan" id="aloff">${T("Désactiver")}</button></div>
+  <label class="f"><span>${T("Jours de déclenchement")}</span></label>
+  <div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" class="ald" value="${d+1}"${S.ALDAY[d+1]?" checked":""}>${T(DAYS[d])}</label>`).join("")}</div>
 </section>
-<section class="c"><h2>Effets de l'alarme</h2>
-  <div class="row"><span>Message</span><span>${esc(S.MSGALARM)}</span></div>
-  <div class="row"><span>Notification visuelle</span><span>${S.ALFX?esc(FXLED[S.ALFX-1]||S.ALFX):"Aucune"}</span></div>
-  <div class="row"><span>Notification sonore</span><span>${esc(MUSIC[S.ALFXSOUND]||"Aucune")}</span></div>
-  <div class="row"><span>Url action</span><span>${esc(URLS[(S.ACTION||[0,0])[1]]||"Aucune")}</span></div>
-  <p class="mu">Modifiable dans <a href="#/config">Réglages</a>.</p>
+<section class="c"><h2>${T("Effets de l'alarme")}</h2>
+  <div class="row"><span>${T("Message")}</span><span>${esc(S.MSGALARM)}</span></div>
+  <div class="row"><span>${T("Notification visuelle")}</span><span>${S.ALFX?esc(T(FXLED[S.ALFX-1]||S.ALFX)):T("Aucune")}</span></div>
+  <div class="row"><span>${T("Notification sonore")}</span><span>${esc(T(MUSIC[S.ALFXSOUND]||"Aucune"))}</span></div>
+  <div class="row"><span>${T("Url action")}</span><span>${esc(T(URLS[(S.ACTION||[0,0])[1]]||"Aucune"))}</span></div>
+  <p class="mu">${T("Modifiable dans")} <a href="#/config">${T("Réglages")}</a>.</p>
 </section>`,
 init(){
   $("alon").onclick=()=>{const v=$("altime").value;if(v)opt({TIMEREV:v})};
   $("aloff").onclick=()=>opt({REV:false});
   document.querySelectorAll(".ald").forEach(c=>c.onchange=()=>{
     const a=[false,false,false,false,false,false,false,false];document.querySelectorAll(".ald").forEach(x=>{if(x.checked)a[+x.value]=true});
-    opt({ALD:a.join(",")+","},true).then(()=>toast("Jours enregistrés"))});
+    opt({ALD:a.join(",")+","},true).then(()=>toast(T("Jours enregistrés")))});
 },
 update(){
   $("alv").textContent=S.REV?pad(S.TIMEREV[0])+":"+pad(S.TIMEREV[1]):"--:--";
   $("alv").style.color=S.REV?"var(--ac)":"var(--mu)";
-  const j=[1,2,3,4,5,6,0].filter(d=>S.ALDAY[d+1]).map(d=>DAYS[d].slice(0,3));
-  $("als").textContent=S.REV?"Active · "+(j.length?j.join(" "):"aucun jour sélectionné"):"Inactive";
+  const j=[1,2,3,4,5,6,0].filter(d=>S.ALDAY[d+1]).map(d=>T(DAYS[d]).slice(0,3));
+  $("als").textContent=S.REV?T("Active")+" · "+(j.length?j.join(" "):T("aucun jour sélectionné")):T("Inactive");
 }};
 
 /* ---------- NOUVELLE VERSION ----------
@@ -414,12 +443,12 @@ const DEPOT="byfeel/NotifheureXL";
 const maj={get:()=>{try{return JSON.parse(localStorage.getItem("maj"))||{}}catch(e){return {}}},set:o=>{try{localStorage.setItem("maj",JSON.stringify(o))}catch(e){}}};
 const num=v=>String(v||"").replace(/^v/i,"").split(".").map(Number);
 function plusRecente(a,b){a=num(a);b=num(b);for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0}return false}
-const majDispo=()=>{const m=maj.get();return !m.off&&m.tag&&plusRecente(m.tag,S.VERSION)?m.tag:""};
-const majLien=t=>'<a href="https://github.com/'+DEPOT+'/releases/tag/'+encodeURIComponent(t)+'" target="_blank" rel="noopener">Voir la version '+esc(t)+"</a>";
-function majTxt(){const m=maj.get(),t=majDispo();return m.off?"Vérification désactivée":t?dot("wa","Version "+esc(t)+" disponible")+"<br>"+majLien(t):m.tag?dot("ok","À jour"):"Non vérifié"}
+const majDispo=()=>{const m=maj.get();return S.VERSION&&!m.off&&m.tag&&plusRecente(m.tag,S.VERSION)?m.tag:""};
+const majLien=t=>'<a href="https://github.com/'+DEPOT+'/releases/tag/'+encodeURIComponent(t)+'" target="_blank" rel="noopener">'+T("Voir la version {0}",esc(t))+"</a>";
+function majTxt(){const m=maj.get(),t=majDispo();return m.off?T("Vérification désactivée"):t?dot("wa",T("Version {0} disponible",esc(t)))+"<br>"+majLien(t):m.tag?dot("ok",T("À jour")):T("Non vérifié")}
 function majAffiche(){
   const t=majDispo(),g=document.querySelector('nav a[data-r="admin"]');
-  g.classList.toggle("maj",!!t);g.title=t?"Réglages ( version "+t+" disponible )":"Réglages";g.setAttribute("aria-label",g.title);
+  g.classList.toggle("maj",!!t);g.title=T("Réglages")+(t?" ( "+T("Version {0} disponible",t)+" )":"");g.setAttribute("aria-label",g.title);
   if($("majv"))$("majv").innerHTML=majTxt();
 }
 let majEnCours=false;
@@ -437,147 +466,147 @@ async function majVerif(){
 }
 
 /* ---------- INFOS ---------- */
-P["infos"]={nav:"Infos",html:()=>{
+P["infos"]={nav:N("Infos"),html:()=>{
   const r=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`;
-  const z=zoneList().map(x=>esc(x[1])+" : n° "+esc(x[0])).join("<br>");
-  let box="Aucune URL envoyée";
-  if(S.INFO&&S.INFO.indexOf(":")>0){const e=S.INFO.split(":"),u=[S.URL_UPD,S.URL_ACT1,S.URL_ACT2,S.URL_ACT3][+e[0]];box=(e[0]=="0"?"URL update":"URL "+e[0])+" : "+esc(u)+(e[1]=="200"?" ( succès )":" ( code "+esc(e[1])+" )")}
-  return `<section class="c"><h2>Système</h2>
-  ${r("Plateforme","<b>"+esc(S.ESP)+"</b><br><span class=mu>"+esc(S.PLATFORM||"")+"</span>")}
-  ${r("Version firmware",esc(S.VERSION))}${r("Version interface",UI_VERSION)}${r("Mise à jour",'<span id="majv">'+majTxt()+"</span>")}
-  <label class="sw"><span>Vérifier les nouvelles versions<br><span class="mu">une fois par jour, sur GitHub, par ce navigateur</span></span><input type="checkbox" id="majon"${maj.get().off?"":" checked"}></label>
-  ${r("Mémoire libre",S.HEAP?Math.round(S.HEAP/1024)+" Ko":"-")}
-  ${r("En marche depuis",dur(S.UPTIME))}${r("Date / heure",dt(S.DATE))}
-  ${r("Serveur NTP",esc(S.NTPSERVER))}${r("Première synchro",dt(S.STARTTIME))}${r("Dernière synchro",dt(S.LASTSYNCHRO))}
-  ${r("Mode debug",onoff(S.DEBUG))}
-  <div class="btns"><button class="sec" id="bh">Historique complet</button></div></section>
-  <section class="c"><h2>Réseau</h2>
-  ${r("mDNS",esc(S.MDNS))}${r("Nom d'hôte",esc(S.HOSTNAME))}${r("Adresse IP",esc(S.IP))}${r("Masque",esc(S.MASQUE))}
-  ${r("Passerelle",esc(S.PASSERELLE))}${r("DNS 1",esc(S.DNS))}${r("DNS 2",esc(S.DNS2))}${r("WiFi",esc(S.SSID))}
-  ${r("Signal",esc(S.RSSI))}${r("Canal",esc(S.CHANNEL))}${r("MAC routeur",esc(S.BSSID))}${r("MAC",esc(S.MAC))}
-  <div class="btns"><button class="sec" id="bm">Rechercher d'autres Notifheure</button></div></section>
-  <section class="c"><h2>Affichage</h2>
-  ${r("Type de matrice",esc(MATRICE[S.TYPEMATRICE]||S.TYPEMATRICE))}${S.ESP=="ESP8266"?r("Câblage",S.CABLAGE==1?"ancien ( CS D6 )":"actuel ( CS D8 )"):""}${r("Nombre de matrices",S.MAXDISPLAY)}${r("Taille zone horloge",S.ZONETIME)}
-  ${r("Mode XL",onoff(S.XL))}${r("Nombre total de zones",S.TOTALZONE)}${r("Zones supplémentaires",S.MAXZONEMSG)}${r("Numéros des zones",z)}</section>
-  <section class="c"><h2>Options</h2>
-  ${r("Photocellule",S.PHOTOCELL?dot("ok","Présente"):dot("","Absente"))}${r("Capteur",S.DHT?dot("ok",esc(S.DHTMODEL)):dot("","Absent"))}
-  ${r("Bouton 1",S.BTN1?dot("ok","Présent"):dot("","Absent"))}${r("Bouton 2",S.BTN2?dot("ok","Présent"):dot("","Absent"))}
-  ${r("Sortie visuelle",esc(TYPELED[S.TYPELED]||"-"))}${r("Sortie son",esc(TYPEAUDIO[S.TYPEAUDIO]||"-"))}
-  ${r("Liaison domotique",onoff(S.BOX))}
-  ${S.BOX?`<details><summary>URLs enregistrées ( requêtes ${S.POST?"POST":"GET"} )</summary>
-    ${[1,2,3].map(i=>r("Action "+i,esc(S["URL_ACT"+i])+(S.POST?"<br><code>"+esc(S["URL_DATA"+i])+"</code>":""))).join("")}
-    ${r("Update",esc(S.URL_UPD)+(S.POST?"<br><code>"+esc(S.URL_DATAUPD)+"</code>":""))}${r("Dernière requête",box)}</details>`:""}
-  ${r("Liaison MQTT",!S.BROKER?dot("","Désactivé"):S.STATEBROKER?dot("ok","Connecté"):dot("er","Erreur de connexion"))}
-  ${S.BROKER?`<details><summary>Détails MQTT</summary>
-    ${r("Serveur",esc(S.SRVBROKER)+":"+esc(S.PORTBROKER))}${r("Utilisateur",esc(S.UBROKER))}${r("Publication",S.TEMPOBROKER+" s")}
-    <p><b>Notification</b> : <code>${esc(S.TOPIC)}</code><br><span class=mu>{"msg":"Hello World","opt":"pause=0;nzo=1"}</span></p>
-    <p><b>Options</b> : <code>${esc(S.TOPICOPT)}</code><br><span class=mu>{"SEC":true}</span></p>
-    <p><b>États</b> : <code>${esc(S.TOPICSTATE)}</code></p>
-    <p><b>Configuration</b> : <code>${esc(S.TOPICCFG)}</code><br><span class=mu>{"name":"veranda"}</span></p>
-    <p><b>Home Assistant</b> : préfixe <code>${esc(S.PREFIXHA)}</code> · découverte ${S.HA?"activée":"désactivée"}</p>
-    <div class="btns"><button class="sec" id="bha">Forcer la synchro HA</button></div></details>`:""}
+  const z=zoneList().map(x=>esc(T(x[1]))+" : "+T("n° {0}",esc(x[0]))).join("<br>");
+  let box=T("Aucune URL envoyée");
+  if(S.INFO&&S.INFO.indexOf(":")>0){const e=S.INFO.split(":"),u=[S.URL_UPD,S.URL_ACT1,S.URL_ACT2,S.URL_ACT3][+e[0]];box=(e[0]=="0"?"URL update":"URL "+e[0])+" : "+esc(u)+(e[1]=="200"?" ( "+T("succès")+" )":" ( "+T("code {0}",esc(e[1]))+" )")}
+  return `<section class="c"><h2>${T("Système")}</h2>
+  ${r(T("Plateforme"),"<b>"+esc(S.ESP)+"</b><br><span class=mu>"+esc(S.PLATFORM||"")+"</span>")}
+  ${r(T("Version firmware"),esc(S.VERSION))}${r(T("Version interface"),UI_VERSION)}${r(T("Mise à jour"),'<span id="majv">'+majTxt()+"</span>")}
+  <label class="sw"><span>${T("Vérifier les nouvelles versions")}<br><span class="mu">${T("une fois par jour, sur GitHub, par ce navigateur")}</span></span><input type="checkbox" id="majon"${maj.get().off?"":" checked"}></label>
+  ${r(T("Mémoire libre"),S.HEAP?Math.round(S.HEAP/1024)+" "+T("Ko"):"-")}
+  ${r(T("En marche depuis"),dur(S.UPTIME))}${r(T("Date / heure"),dt(S.DATE))}
+  ${r(T("Serveur NTP"),esc(S.NTPSERVER))}${r(T("Première synchro"),dt(S.STARTTIME))}${r(T("Dernière synchro"),dt(S.LASTSYNCHRO))}
+  ${r(T("Mode debug"),onoff(S.DEBUG))}
+  <div class="btns"><button class="sec" id="bh">${T("Historique complet")}</button></div></section>
+  <section class="c"><h2>${T("Réseau")}</h2>
+  ${r(T("mDNS"),esc(S.MDNS))}${r(T("Nom d'hôte"),esc(S.HOSTNAME))}${r(T("Adresse IP"),esc(S.IP))}${r(T("Masque"),esc(S.MASQUE))}
+  ${r(T("Passerelle"),esc(S.PASSERELLE))}${r(T("DNS 1"),esc(S.DNS))}${r(T("DNS 2"),esc(S.DNS2))}${r(T("WiFi"),esc(S.SSID))}
+  ${r(T("Signal"),esc(S.RSSI))}${r(T("Canal"),esc(S.CHANNEL))}${r(T("MAC routeur"),esc(S.BSSID))}${r(T("MAC"),esc(S.MAC))}
+  <div class="btns"><button class="sec" id="bm">${T("Rechercher d'autres Notifheure")}</button></div></section>
+  <section class="c"><h2>${T("Affichage")}</h2>
+  ${r(T("Type de matrice"),esc(MATRICE[S.TYPEMATRICE]||S.TYPEMATRICE))}${S.ESP=="ESP8266"?r(T("Câblage"),S.CABLAGE==1?T("ancien ( CS D6 )"):T("actuel ( CS D8 )")):""}${r(T("Nombre de matrices"),S.MAXDISPLAY)}${r(T("Taille zone horloge"),S.ZONETIME)}
+  ${r(T("Mode XL"),onoff(S.XL))}${r(T("Nombre total de zones"),S.TOTALZONE)}${r(T("Zones supplémentaires"),S.MAXZONEMSG)}${r(T("Numéros des zones"),z)}</section>
+  <section class="c"><h2>${T("Options")}</h2>
+  ${r(T("Photocellule"),S.PHOTOCELL?dot("ok",T("Présente")):dot("",T("Absente")))}${r(T("Capteur"),S.DHT?dot("ok",esc(S.DHTMODEL)):dot("",T("Absent")))}
+  ${r(T("Bouton 1"),S.BTN1?dot("ok",T("Présent")):dot("",T("Absent")))}${r(T("Bouton 2"),S.BTN2?dot("ok",T("Présent")):dot("",T("Absent")))}
+  ${r(T("Sortie visuelle"),esc(T(TYPELED[S.TYPELED]||"-")))}${r(T("Sortie son"),esc(T(TYPEAUDIO[S.TYPEAUDIO]||"-")))}
+  ${r(T("Liaison domotique"),onoff(S.BOX))}
+  ${S.BOX?`<details><summary>${T("URLs enregistrées ( requêtes {0} )",S.POST?"POST":"GET")}</summary>
+    ${[1,2,3].map(i=>r(T("Action {0}",i),esc(S["URL_ACT"+i])+(S.POST?"<br><code>"+esc(S["URL_DATA"+i])+"</code>":""))).join("")}
+    ${r(T("Update"),esc(S.URL_UPD)+(S.POST?"<br><code>"+esc(S.URL_DATAUPD)+"</code>":""))}${r(T("Dernière requête"),box)}</details>`:""}
+  ${r(T("Liaison MQTT"),!S.BROKER?dot("",T("Désactivé")):S.STATEBROKER?dot("ok",T("Connecté")):dot("er",T("Erreur de connexion")))}
+  ${S.BROKER?`<details><summary>${T("Détails MQTT")}</summary>
+    ${r(T("Serveur"),esc(S.SRVBROKER)+":"+esc(S.PORTBROKER))}${r(T("Utilisateur"),esc(S.UBROKER))}${r(T("Publication"),S.TEMPOBROKER+" s")}
+    <p><b>${T("Notification")}</b> : <code>${esc(S.TOPIC)}</code><br><span class=mu>{"msg":"Hello World","opt":"pause=0;nzo=1"}</span></p>
+    <p><b>${T("Options")}</b> : <code>${esc(S.TOPICOPT)}</code><br><span class=mu>{"SEC":true}</span></p>
+    <p><b>${T("États")}</b> : <code>${esc(S.TOPICSTATE)}</code></p>
+    <p><b>${T("Configuration")}</b> : <code>${esc(S.TOPICCFG)}</code><br><span class=mu>{"name":"veranda"}</span></p>
+    <p><b>Home Assistant</b> : ${T("préfixe")} <code>${esc(S.PREFIXHA)}</code> · ${S.HA?T("découverte activée"):T("découverte désactivée")}</p>
+    <div class="btns"><button class="sec" id="bha">${T("Forcer la synchro HA")}</button></div></details>`:""}
   </section>
   <section class="c wide" id="xtra" style="display:none"></section>`},
 init(){
-  $("bh").onclick=async()=>{const x=$("xtra");x.style.display="";x.innerHTML='<h2>Historique</h2><table id="hist3"></table>';await loadHisto("hist3",50);x.scrollIntoView({behavior:"smooth"})};
+  $("bh").onclick=async()=>{const x=$("xtra");x.style.display="";x.innerHTML='<h2>'+T("Historique")+'</h2><table id="hist3"></table>';await loadHisto("hist3",50);x.scrollIntoView({behavior:"smooth"})};
   $("bm").onclick=searchMdns;
   $("majon").onchange=e=>{maj.set(e.target.checked?{}:{off:true});majAffiche();majVerif()};
-  if($("bha"))$("bha").onclick=async()=>{try{toast(await getT("/Config?mqttconfig=1"))}catch(e){toast("Erreur")}};
+  if($("bha"))$("bha").onclick=async()=>{try{toast(T(await getT("/Config?mqttconfig=1")))}catch(e){toast(T("Erreur"))}};
 }};
 async function searchMdns(){
-  const x=$("xtra");x.style.display="";x.innerHTML='<h2>Notifheure du réseau</h2><p class="mu">Recherche en cours, patientez...</p>';x.scrollIntoView({behavior:"smooth"});
+  const x=$("xtra");x.style.display="";x.innerHTML='<h2>'+T("Notifheure du réseau")+'</h2><p class="mu">'+T("Recherche en cours, patientez...")+'</p>';x.scrollIntoView({behavior:"smooth"});
   try{
     const t=(await req("/getInfo?MDNS=1",{timeout:20000}).then(r=>r.text())).split(":"),ips=(t[1]&&t[1]!=="0"?t[1].split(","):[]).filter(ip=>ip&&ip!==S.IP);
     let rows=[{nom:S.NOM,ip:S.IP,v:S.VERSION,up:dur(S.UPTIME),sig:S.RSSI}];
     await Promise.all(ips.map(async ip=>{try{const d=await getJ("http://"+ip+"/getInfo");rows.push("Options" in d?{nom:d.system.lieu,ip,v:d.system.version,up:d.system.uptime,sig:d.system.RSSI+" dBm"}:{nom:d.NOM,ip,v:d.VERSION,up:dur(d.UPTIME),sig:d.RSSI})}catch(e){rows.push({nom:"?",ip,v:"-",up:"-",sig:"-"})}}));
-    x.innerHTML='<h2>Notifheure du réseau</h2><p class="mu">'+(ips.length?ips.length+" autre(s) Notifheure trouvé(s)":"Aucun autre Notifheure")+'</p><table><tr><th>Nom</th><th>IP</th><th>Version</th><th>En marche</th><th>Signal</th></tr>'+
+    x.innerHTML='<h2>'+T("Notifheure du réseau")+'</h2><p class="mu">'+(ips.length?T("{0} autre(s) Notifheure trouvé(s)",ips.length):T("Aucun autre Notifheure"))+'</p><table><tr><th>'+N(["Nom","IP","Version","En marche","Signal"]).map(x=>T(x)).join("</th><th>")+'</th></tr>'+
       rows.map(r=>"<tr><td>"+esc(r.nom)+'</td><td><a href="http://'+esc(r.ip)+'" target="_blank">'+esc(r.ip)+"</a></td><td>"+esc(r.v)+"</td><td>"+esc(r.up)+"</td><td>"+esc(r.sig)+"</td></tr>").join("")+"</table>";
-  }catch(e){x.innerHTML='<h2>Notifheure du réseau</h2><p class="mu">Recherche impossible</p>'}
+  }catch(e){x.innerHTML='<h2>'+T("Notifheure du réseau")+'</h2><p class="mu">'+T("Recherche impossible")+'</p>'}
 }
 
 /* ---------- REGLAGES ---------- */
-P["config"]={nav:"Paramétrage",html:()=>{
+P["config"]={nav:N("Paramétrage"),html:()=>{
   const tl=+S.TYPELED,ta=+S.TYPEAUDIO,c=S.btnclic||[0,0,0,0,0,0],act=(S.ACTION||[0,0]).map(v=>v>7?v-7:v);
-  const fxd=["Aucun"].concat(FXLED.slice(0,nbFx(tl)));
-  const btn=(n,o)=>`<section class="c"><h2>Bouton ${n}</h2>${["Simple clic","Double clic","Triple clic"].map((l,i)=>F.sel("clic"+(o+i),l,BTN_ACT,c[o+i])).join("")}</section>`;
+  const fxd=[N("Aucun")].concat(FXLED.slice(0,nbFx(tl)));
+  const btn=(n,o)=>`<section class="c"><h2>${T("Bouton {0}",n)}</h2>${N(["Simple clic","Double clic","Triple clic"]).map((l,i)=>F.sel("clic"+(o+i),T(l),BTN_ACT,c[o+i])).join("")}</section>`;
   const json=(n,l,v)=>F.txt(n,l,v,' maxlength="100" data-json="1" placeholder="{}"');
   return `<form id="fc" class="wide" style="display:contents">
   ${S.BTN1?btn(1,0):""}${S.BTN2?btn(2,3):""}
-  ${tl>0?`<section class="c"><h2>Notification visuelle · ${esc(TYPELED[tl])}</h2>
-    ${tl!=2?F.range("intled","Intensité par défaut ( veilleuse )",0,100,S.LEDINT," %")+F.range("fxint","Intensité par défaut ( notifications )",0,100,S.FXINT," %"):""}
-    ${tl==3?F.sel("color","Couleur par défaut",COLORS,S.FXCOLOR):""}
-    ${F.sel("fxcr","Effet par défaut du minuteur",fxd,S.CRFX)}${F.sel("fxal","Effet par défaut de l'alarme",fxd,S.ALFX)}</section>`:""}
-  ${ta==1?`<section class="c"><h2>Notification sonore · ${esc(TYPEAUDIO[ta])}</h2>
-    ${F.sel("aucr","Mélodie du minuteur",MUSIC,S.CRFXSOUND)}${F.sel("aual","Mélodie de l'alarme",MUSIC,S.ALFXSOUND)}</section>`:""}
-  ${S.DHT?`<section class="c"><h2>Capteur · ${esc(S.DHTMODEL)} ( ${esc(S.TEMP)} °C / ${esc(S.HUM)} % )</h2>
-    ${F.range("oft","Correction température",-4,4,S.OFT," °",' step="0.1"')}${F.range("ofh","Correction humidité",-4,4,S.OFH," %",' step="0.1"')}
-    ${F.range("tempoddht","Affichage de la température sur la matrice, toutes les",1,120,S.TEMPDDHT," min")}</section>`:""}
-  <section class="c"><h2>Minuteur et alarme</h2>
-    ${F.txt("crtext","Message de fin de minuteur",S.MSGMINUT,' maxlength="79"')}
-    ${F.range("crtime","Durée par défaut du minuteur",1,120,S.CRTIME," min")}
-    ${F.txt("altext","Message de l'alarme",S.MSGALARM,' maxlength="79"')}</section>
-  <section class="c"><h2>Affichage</h2>
-    ${F.sw("hoo","Extinction automatique de l'horloge",S.HOO)}
-    <div class="g2" id="whoo"><label class="f"><span>Allumage</span><input type="time" name="horon" value="${pad(S.HORON[0])}:${pad(S.HORON[1])}"></label>
-    <label class="f"><span>Extinction</span><input type="time" name="horoff" value="${pad(S.HOROFF[0])}:${pad(S.HOROFF[1])}"></label></div>
-    ${F.txt("charofftext","Caractère affiché horloge éteinte ( espace par défaut )",String.fromCharCode(S.CHAROFF||32),' maxlength="1"')}
-    ${F.sw("automsg","Défilement automatique si le texte ne tient pas dans la zone",S.ALN)}
-    ${F.range("pause","Pause par défaut après une notification",0,180,S.PAUSE," s")}
-    ${F.range("speed","Vitesse par défaut des notifications",5,100,S.SPEED)}
-    <label class="f"><span>Types de notifications gardés dans l'historique</span></label>
-    <div class="chips">${FLAGS.map(f=>`<label><input type="checkbox" class="flg" value="${f[0]}"${(S.HFLAG||"").indexOf(f[0])>=0?" checked":""}>${f[1]}</label>`).join("")}</div></section>
-  ${S.PHOTOCELL?`<section class="c"><h2>Luminosité automatique</h2>
-    ${F.range("lummin","Intensité dans le noir",0,15,S.LUMMIN," / 15")}
-    ${F.range("lummax","Intensité en pleine lumière",0,15,S.LUMMAX," / 15")}
-    <label class="f"><span>Valeur du capteur en pleine lumière ( 20 à 1023 )</span><input type="number" name="lumref" id="lumref" min="20" max="1023" value="${esc(S.LUMREF)}" required></label>
-    <div class="btns"><button type="button" class="sec" id="blr">Utiliser la lumière actuelle</button></div>
-    <p class="hint">Afficheur trop sombre en journée : faites ce réglage quand la pièce est bien éclairée.</p></section>`:""}
+  ${tl>0?`<section class="c"><h2>${T("Notification visuelle")} · ${esc(T(TYPELED[tl]))}</h2>
+    ${tl!=2?F.range("intled",T("Intensité par défaut ( veilleuse )"),0,100,S.LEDINT," %")+F.range("fxint",T("Intensité par défaut ( notifications )"),0,100,S.FXINT," %"):""}
+    ${tl==3?F.sel("color",T("Couleur par défaut"),COLORS,S.FXCOLOR):""}
+    ${F.sel("fxcr",T("Effet par défaut du minuteur"),fxd,S.CRFX)}${F.sel("fxal",T("Effet par défaut de l'alarme"),fxd,S.ALFX)}</section>`:""}
+  ${ta==1?`<section class="c"><h2>${T("Notification sonore")} · ${esc(T(TYPEAUDIO[ta]))}</h2>
+    ${F.sel("aucr",T("Mélodie du minuteur"),MUSIC,S.CRFXSOUND)}${F.sel("aual",T("Mélodie de l'alarme"),MUSIC,S.ALFXSOUND)}</section>`:""}
+  ${S.DHT?`<section class="c"><h2>${T("Capteur")} · ${esc(S.DHTMODEL)} ( ${esc(S.TEMP)} °C / ${esc(S.HUM)} % )</h2>
+    ${F.range("oft",T("Correction température"),-4,4,S.OFT," °",' step="0.1"')}${F.range("ofh",T("Correction humidité"),-4,4,S.OFH," %",' step="0.1"')}
+    ${F.range("tempoddht",T("Affichage de la température sur la matrice, toutes les"),1,120,S.TEMPDDHT," min")}</section>`:""}
+  <section class="c"><h2>${T("Minuteur et alarme")}</h2>
+    ${F.txt("crtext",T("Message de fin de minuteur"),S.MSGMINUT,' maxlength="79"')}
+    ${F.range("crtime",T("Durée par défaut du minuteur"),1,120,S.CRTIME," min")}
+    ${F.txt("altext",T("Message de l'alarme"),S.MSGALARM,' maxlength="79"')}</section>
+  <section class="c"><h2>${T("Affichage")}</h2>
+    ${F.sw("hoo",T("Extinction automatique de l'horloge"),S.HOO)}
+    <div class="g2" id="whoo"><label class="f"><span>${T("Allumage")}</span><input type="time" name="horon" value="${pad(S.HORON[0])}:${pad(S.HORON[1])}"></label>
+    <label class="f"><span>${T("Extinction")}</span><input type="time" name="horoff" value="${pad(S.HOROFF[0])}:${pad(S.HOROFF[1])}"></label></div>
+    ${F.txt("charofftext",T("Caractère affiché horloge éteinte ( espace par défaut )"),String.fromCharCode(S.CHAROFF||32),' maxlength="1"')}
+    ${F.sw("automsg",T("Défilement automatique si le texte ne tient pas dans la zone"),S.ALN)}
+    ${F.range("pause",T("Pause par défaut après une notification"),0,180,S.PAUSE," s")}
+    ${F.range("speed",T("Vitesse par défaut des notifications"),5,100,S.SPEED)}
+    <label class="f"><span>${T("Types de notifications gardés dans l'historique")}</span></label>
+    <div class="chips">${FLAGS.map(f=>`<label><input type="checkbox" class="flg" value="${f[0]}"${(S.HFLAG||"").indexOf(f[0])>=0?" checked":""}>${T(f[1])}</label>`).join("")}</div></section>
+  ${S.PHOTOCELL?`<section class="c"><h2>${T("Luminosité automatique")}</h2>
+    ${F.range("lummin",T("Intensité dans le noir"),0,15,S.LUMMIN," / 15")}
+    ${F.range("lummax",T("Intensité en pleine lumière"),0,15,S.LUMMAX," / 15")}
+    <label class="f"><span>${T("Valeur du capteur en pleine lumière ( 20 à 1023 )")}</span><input type="number" name="lumref" id="lumref" min="20" max="1023" value="${esc(S.LUMREF)}" required></label>
+    <div class="btns"><button type="button" class="sec" id="blr">${T("Utiliser la lumière actuelle")}</button></div>
+    <p class="hint">${T("Afficheur trop sombre en journée : faites ce réglage quand la pièce est bien éclairée.")}</p></section>`:""}
   <section class="c"><h2>MQTT</h2>
-    ${F.sw("broker","Client MQTT",S.BROKER)}<div id="wmq">
-    ${F.txt("ipbroker","Adresse du serveur",S.SRVBROKER,' maxlength="50"')}
-    <div class="g2">${F.txt("ubroker","Utilisateur",S.UBROKER,' maxlength="20"')}
-    <label class="f"><span>Mot de passe</span><input type="password" name="pbroker" id="pbroker" value="${esc(S.PBROKER)}" maxlength="20" autocomplete="new-password"></label></div>
-    <label class="f"><span>Port</span><input type="number" name="portbroker" min="1" max="65535" value="${esc(S.PORTBROKER)}"></label>
-    ${F.range("tempobroker","Publication des états toutes les",20,600,S.TEMPOBROKER," s")}
-    ${F.sw("ha","Home Assistant : découverte automatique",S.HA)}
-    ${F.txt("prefixha","Préfixe Home Assistant",S.PREFIXHA,' maxlength="20"')}
-    <p class="hint">L'activation ou la désactivation du client MQTT redémarre le Notifheure.</p></div></section>
-  <section class="c"><h2>Box domotique ( requêtes HTTP )</h2>
-    ${F.sw("box","Requêtes vers une box domotique",S.BOX)}<div id="wbox">
-    ${F.sw("post","Requêtes POST ( sinon GET )",S.POST)}
-    ${[1,2,3].map(i=>F.txt("url"+i,"Url action "+i,S["URL_ACT"+i]==="N/A"?"":S["URL_ACT"+i],' maxlength="130" placeholder="http://..."')+'<div class="wpost">'+json("data"+i,"Données POST action "+i+" ( JSON )",S["URL_DATA"+i])+"</div>").join("")}
-    <div class="g2">${F.sel("act0","Action du minuteur",URLS,act[0])}${F.sel("act1","Action de l'alarme",URLS,act[1])}</div>
-    ${F.txt("urlbox","Url update ( appelée à chaque changement d'état )",S.URL_UPD==="N/A"?"":S.URL_UPD,' maxlength="130"')}
-    <div class="wpost">${json("dataupd","Données POST update ( JSON )",S.URL_DATAUPD)}</div></div></section>
-  <section class="c"><h2>Système</h2>
-    ${F.txt("hostname","Suffixe du nom d'hôte",S.SUFFIXEHOST,' maxlength="15" pattern="[A-Za-z0-9\\-]{2,15}"')}
-    ${F.txt("ntpserver","Serveur NTP",S.NTPSERVER,' maxlength="50"')}
-    ${F.sw("debug","Mode debug ( messages détaillés sur le port série )",S.DEBUG)}
-    <div class="btns"><button type="button" class="sec" id="bct">Synchroniser l'heure</button><button type="button" class="sec" id="bexp">Exporter la configuration</button>
-    <a href="/Upload" class="sec" style="align-self:center">Importer…</a><button type="button" class="dan" id="brb">Redémarrer</button></div></section>
-  <section class="c"><h2>Sécurité</h2>
-    <div class="row"><span>Protection</span><span>${S.SECURE?dot("ok","Mot de passe actif"):dot("wa","Aucun mot de passe")}</span></div>
-    <div class="g2"><label class="f"><span>Nouveau mot de passe</span><input type="password" id="pw1" maxlength="20" autocomplete="new-password"></label>
-    <label class="f"><span>Confirmation</span><input type="password" id="pw2" maxlength="20" autocomplete="new-password"></label></div>
-    <div class="btns"><button type="button" class="sec" id="bpw">${S.SECURE?"Changer":"Définir"} le mot de passe</button>${S.SECURE?'<button type="button" class="dan" id="bpd">Supprimer</button>':""}</div>
-    <p class="hint">Protège les réglages ( Paramétrage et Matériel ), l'envoi de fichiers et la mise à jour par WiFi ( OTA ). Utilisateur : <b>admin</b>. Les notifications et les options d'affichage restent accessibles sans mot de passe.</p></section>
-  <section class="c wide"><div class="btns full"><button>Enregistrer les réglages</button></div></section></form>`},
+    ${F.sw("broker",T("Client MQTT"),S.BROKER)}<div id="wmq">
+    ${F.txt("ipbroker",T("Adresse du serveur"),S.SRVBROKER,' maxlength="50"')}
+    <div class="g2">${F.txt("ubroker",T("Utilisateur"),S.UBROKER,' maxlength="20"')}
+    <label class="f"><span>${T("Mot de passe")}</span><input type="password" name="pbroker" id="pbroker" value="${esc(S.PBROKER)}" maxlength="20" autocomplete="new-password"></label></div>
+    <label class="f"><span>${T("Port")}</span><input type="number" name="portbroker" min="1" max="65535" value="${esc(S.PORTBROKER)}"></label>
+    ${F.range("tempobroker",T("Publication des états toutes les"),20,600,S.TEMPOBROKER," s")}
+    ${F.sw("ha",T("Home Assistant : découverte automatique"),S.HA)}
+    ${F.txt("prefixha",T("Préfixe Home Assistant"),S.PREFIXHA,' maxlength="20"')}
+    <p class="hint">${T("L'activation ou la désactivation du client MQTT redémarre le Notifheure.")}</p></div></section>
+  <section class="c"><h2>${T("Box domotique ( requêtes HTTP )")}</h2>
+    ${F.sw("box",T("Requêtes vers une box domotique"),S.BOX)}<div id="wbox">
+    ${F.sw("post",T("Requêtes POST ( sinon GET )"),S.POST)}
+    ${[1,2,3].map(i=>F.txt("url"+i,T("Url action {0}",i),S["URL_ACT"+i]==="N/A"?"":S["URL_ACT"+i],' maxlength="130" placeholder="http://..."')+'<div class="wpost">'+json("data"+i,T("Données POST action {0} ( JSON )",i),S["URL_DATA"+i])+"</div>").join("")}
+    <div class="g2">${F.sel("act0",T("Action du minuteur"),URLS,act[0])}${F.sel("act1",T("Action de l'alarme"),URLS,act[1])}</div>
+    ${F.txt("urlbox",T("Url update ( appelée à chaque changement d'état )"),S.URL_UPD==="N/A"?"":S.URL_UPD,' maxlength="130"')}
+    <div class="wpost">${json("dataupd",T("Données POST update ( JSON )"),S.URL_DATAUPD)}</div></div></section>
+  <section class="c"><h2>${T("Système")}</h2>
+    ${F.txt("hostname",T("Suffixe du nom d'hôte"),S.SUFFIXEHOST,' maxlength="15" pattern="[A-Za-z0-9\\-]{2,15}"')}
+    ${F.txt("ntpserver",T("Serveur NTP"),S.NTPSERVER,' maxlength="50"')}
+    ${F.sw("debug",T("Mode debug ( messages détaillés sur le port série )"),S.DEBUG)}
+    <div class="btns"><button type="button" class="sec" id="bct">${T("Synchroniser l'heure")}</button><button type="button" class="sec" id="bexp">${T("Exporter la configuration")}</button>
+    <a href="#/files" class="sec" style="align-self:center">${T("Importer…")}</a><button type="button" class="dan" id="brb">${T("Redémarrer")}</button></div></section>
+  <section class="c"><h2>${T("Sécurité")}</h2>
+    <div class="row"><span>${T("Protection")}</span><span>${S.SECURE?dot("ok",T("Mot de passe actif")):dot("wa",T("Aucun mot de passe"))}</span></div>
+    <div class="g2"><label class="f"><span>${T("Nouveau mot de passe")}</span><input type="password" id="pw1" maxlength="20" autocomplete="new-password"></label>
+    <label class="f"><span>${T("Confirmation")}</span><input type="password" id="pw2" maxlength="20" autocomplete="new-password"></label></div>
+    <div class="btns"><button type="button" class="sec" id="bpw">${S.SECURE?T("Changer le mot de passe"):T("Définir le mot de passe")}</button>${S.SECURE?'<button type="button" class="dan" id="bpd">'+T("Supprimer")+'</button>':""}</div>
+    <p class="hint">${T("Protège les réglages ( Paramétrage et Matériel ), l'envoi de fichiers et la mise à jour par WiFi ( OTA ). Utilisateur : {0}.","<b>admin</b>")} ${T("Les notifications et les options d'affichage restent accessibles sans mot de passe.")}</p></section>
+  <section class="c wide"><div class="btns full"><button>${T("Enregistrer les réglages")}</button></div></section></form>`},
 init(){
   const vis=()=>{$("whoo").style.display=$("hoo").checked?"":"none";$("wmq").style.display=$("broker").checked?"":"none";
     $("wbox").style.display=$("box").checked?"":"none";document.querySelectorAll(".wpost").forEach(e=>e.style.display=$("post").checked?"":"none");
     $("prefixha").parentNode.style.display=$("ha").checked?"":"none"};
   $("fc").onchange=vis;vis();
-  document.querySelectorAll("[data-json]").forEach(e=>e.oninput=()=>{let ok=true;try{JSON.parse(e.value||"{}")}catch(x){ok=false}e.setCustomValidity(ok?"":"JSON invalide")});
-  $("bct").onclick=async()=>{try{toast(await getT("/Config?checktime=1"))}catch(e){toast("Erreur")}};
-  $("brb").onclick=async()=>{if(!confirm("Redémarrer le Notifheure ?"))return;try{await getT("/Config?reboot=true")}catch(e){if(/refusé/.test(e.message)){toast(e.message);return}}waitReboot()};
+  document.querySelectorAll("[data-json]").forEach(e=>e.oninput=()=>{let ok=true;try{JSON.parse(e.value||"{}")}catch(x){ok=false}e.setCustomValidity(ok?"":T("JSON invalide"))});
+  $("bct").onclick=async()=>{try{toast(T(await getT("/Config?checktime=1")))}catch(e){toast(T("Erreur"))}};
+  $("brb").onclick=async()=>{if(!confirm(T("Redémarrer le Notifheure ?")))return;try{await getT("/Config?reboot=true")}catch(e){if(/refusé/.test(e.message)){toast(T(e.message));return}}waitReboot()};
   const pwd=async v=>{const r=await sendConfig({adminpass:v},true);if(r&&!/erreur/i.test(r))setPw(v)};
   $("bpw").onclick=()=>{const a=$("pw1").value,b=$("pw2").value;
-    if(!/^[!-~]{4,20}$/.test(a)){toast("4 à 20 caractères, sans espace ni accent",4000);return}
-    if(a!==b){toast("Les deux mots de passe sont différents",4000);return}
-    if(confirm("Enregistrer ce mot de passe et redémarrer le Notifheure ?"))pwd(a)};
-  if($("bpd"))$("bpd").onclick=()=>{if(confirm("Supprimer le mot de passe et redémarrer le Notifheure ?"))pwd("")};
-  if($("blr"))$("blr").onclick=async()=>{if(await load()){$("lumref").value=Math.max(20,S.LUMVAL);toast("Lumière actuelle : "+S.LUMVAL+" - pensez à enregistrer",4000)}};
-  $("bexp").onclick=()=>{const d=Object.assign({},S);d.PBROKER="";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));a.download="config-"+(S.NOM||"notifheure")+".json";a.click();toast("Mot de passe MQTT non exporté")};
+    if(!/^[!-~]{4,20}$/.test(a)){toast(T("4 à 20 caractères, sans espace ni accent"),4000);return}
+    if(a!==b){toast(T("Les deux mots de passe sont différents"),4000);return}
+    if(confirm(T("Enregistrer ce mot de passe et redémarrer le Notifheure ?")))pwd(a)};
+  if($("bpd"))$("bpd").onclick=()=>{if(confirm(T("Supprimer le mot de passe et redémarrer le Notifheure ?")))pwd("")};
+  if($("blr"))$("blr").onclick=async()=>{if(await load()){$("lumref").value=Math.max(20,S.LUMVAL);toast(T("Lumière actuelle : {0} - pensez à enregistrer",S.LUMVAL),4000)}};
+  $("bexp").onclick=()=>{const d=Object.assign({},S);d.PBROKER="";const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}));a.download="config-"+(S.NOM||"notifheure")+".json";a.click();toast(T("Mot de passe MQTT non exporté"))};
   $("fc").onsubmit=ev=>{ev.preventDefault();const f=$("fc");if(!f.reportValidity())return;
     const o={},el=f.elements;
     for(const e of el){if(!e.name||e.disabled)continue;
@@ -593,44 +622,44 @@ init(){
 }};
 
 /* ---------- MATERIEL ( setup ) ---------- */
-P["setup"]={nav:"Matériel",html:()=>{
+P["setup"]={nav:N("Matériel"),html:()=>{
   let tzs=[];try{tzs=Intl.supportedValuesOf("timeZone")}catch(e){}
   const browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
   return `<form id="fs" style="display:contents">
-  <section class="c"><h2>Identification</h2>
-    ${F.txt("name","Nom ou emplacement du Notifheure",S.NOM,' required minlength="3" maxlength="20" pattern="\\w{3,20}"')}
-    <p class="hint">Lettres, chiffres et _ uniquement ( 3 à 20 caractères ).</p>
-    <div class="row" style="margin-top:10px"><span>Plateforme</span><span><b>${esc(S.ESP)}</b><br><span class=mu>${esc(S.PLATFORM||"")}</span></span></div></section>
-  <section class="c"><h2>Horloge</h2>
-    <label class="f"><span>Fuseau horaire</span><input type="text" name="tzname" id="tzname" list="tzl" value="${esc(S.TZNAME)}" required></label>
+  <section class="c"><h2>${T("Identification")}</h2>
+    ${F.txt("name",T("Nom ou emplacement du Notifheure"),S.NOM,' required minlength="3" maxlength="20" pattern="\\w{3,20}"')}
+    <p class="hint">${T("Lettres, chiffres et _ uniquement ( 3 à 20 caractères ).")}</p>
+    <div class="row" style="margin-top:10px"><span>${T("Plateforme")}</span><span><b>${esc(S.ESP)}</b><br><span class=mu>${esc(S.PLATFORM||"")}</span></span></div></section>
+  <section class="c"><h2>${T("Horloge")}</h2>
+    <label class="f"><span>${T("Fuseau horaire")}</span><input type="text" name="tzname" id="tzname" list="tzl" value="${esc(S.TZNAME)}" required></label>
     <datalist id="tzl">${tzs.map(t=>"<option>"+esc(t)+"</option>").join("")}</datalist>
     <p class="hint" id="tzinfo"></p>
-    <label class="f"><span>Décalage ( minutes, utilisé si le fuseau est inconnu du firmware )</span><input type="number" name="tzoffset" id="tzoffset" min="-780" max="840" value="${esc(S.TZOFFSET)}"></label>
-    <div class="btns"><button type="button" class="sec" id="btz">Utiliser le fuseau du navigateur ( ${esc(browserTz)} )</button></div>
-    <p class="hint">Serveur de temps : ${esc(S.NTPSERVER)} ( modifiable dans l'onglet Paramétrage ).</p></section>
-  <section class="c"><h2>Matrices LED</h2>
-    ${F.range("maxdisplay","Nombre total de matrices",4,64,S.MAXDISPLAY)}
-    ${F.range("zonetime","Taille de la zone horloge",4,S.MAXDISPLAY,S.ZONETIME)}
-    <div id="wxl">${F.sw("XL","Mode XL ( horloge sur deux rangées )",S.XL)}</div>
-    <div id="wmsg">${F.range("maxzonemsg","Zones de notification supplémentaires",0,7,S.MAXZONEMSG)}</div>
+    <label class="f"><span>${T("Décalage ( minutes, utilisé si le fuseau est inconnu du firmware )")}</span><input type="number" name="tzoffset" id="tzoffset" min="-780" max="840" value="${esc(S.TZOFFSET)}"></label>
+    <div class="btns"><button type="button" class="sec" id="btz">${T("Utiliser le fuseau du navigateur ( {0} )",esc(browserTz))}</button></div>
+    <p class="hint">${T("Serveur de temps : {0} ( modifiable dans l'onglet Paramétrage ).",esc(S.NTPSERVER))}</p></section>
+  <section class="c"><h2>${T("Matrices LED")}</h2>
+    ${F.range("maxdisplay",T("Nombre total de matrices"),4,64,S.MAXDISPLAY)}
+    ${F.range("zonetime",T("Taille de la zone horloge"),4,S.MAXDISPLAY,S.ZONETIME)}
+    <div id="wxl">${F.sw("XL",T("Mode XL ( horloge sur deux rangées )"),S.XL)}</div>
+    <div id="wmsg">${F.range("maxzonemsg",T("Zones de notification supplémentaires"),0,7,S.MAXZONEMSG)}</div>
     <p class="hint" id="zinfo"></p>
-    <div id="wperso">${F.sw("perso","Personnaliser l'ordre des zones",S.PERSO)}<ul class="zl" id="zl"></ul></div>
-    ${F.sel("typematrice","Type de module",MATRICE.map((t,i)=>[i,t+(i==1?" ( modules 4 en 1 courants )":"")]),S.TYPEMATRICE)}
-    <p class="hint">Si l'affichage est en miroir, inversé ou dans le désordre, essayez un autre type. Si tout est à l'envers, vérifiez plutôt le sens de montage ( entrée DIN à droite, vu de face ).</p>
-    ${S.ESP=="ESP8266"?F.sel("cablage","Câblage de l'afficheur",[[0,"Actuel ( CS sur D8 )"],[1,"Ancien Notifheure avant la V1 ( CS sur D6 )"]],S.CABLAGE)+'<p class="hint">Afficheur éteint ou bloqué sur « Reboot ... » après une mise à jour, alors que l\'interface web fonctionne : choisissez l\'autre câblage, puis enregistrez.</p>':""}</section>
-  <section class="c"><h2>Options matérielles</h2>
-    ${F.sel("typeled","Sortie visuelle"+(S.OPT_SORTIE?"":" · non compilée"),TYPELED,S.TYPELED,S.OPT_SORTIE?"":" disabled")}
-    ${F.sel("typeaudio","Sortie son"+(S.OPT_AUDIO?"":" · non compilée"),TYPEAUDIO,S.TYPEAUDIO,S.OPT_AUDIO?"":" disabled")}
-    ${F.sw("btn1","Bouton 1"+(S.OPT_BOUTONS?"":" · non compilé"),S.BTN1,S.OPT_BOUTONS?"":" disabled")}
-    ${F.sw("btn2","Bouton 2"+(S.OPT_BOUTONS?"":" · non compilé"),S.BTN2,S.OPT_BOUTONS?"":" disabled")}
-    <div class="row" style="margin-top:6px"><span>Capteur température</span><span>${!S.OPT_HOME?dot("","Non compilé"):S.DHT?dot("ok",esc(S.DHTMODEL)):dot("","Absent")}</span></div>
-    <div class="row"><span>Photocellule</span><span>${!S.OPT_PHOTOCELL?dot("","Non compilée"):S.PHOTOCELL?dot("ok","Détectée"):dot("","Absente")}</span></div>
-    <p class="hint">Les options non compilées s'activent dans include/pins.h.</p></section>
-  <section class="c wide"><p class="mu">L'enregistrement redémarre le Notifheure.</p><div class="btns full"><button>Enregistrer et redémarrer</button></div></section></form>`},
+    <div id="wperso">${F.sw("perso",T("Personnaliser l'ordre des zones"),S.PERSO)}<ul class="zl" id="zl"></ul></div>
+    ${F.sel("typematrice",T("Type de module"),MATRICE.map((t,i)=>[i,t+(i==1?" ( "+T("modules 4 en 1 courants")+" )":"")]),S.TYPEMATRICE)}
+    <p class="hint">${T("Si l'affichage est en miroir, inversé ou dans le désordre, essayez un autre type. Si tout est à l'envers, vérifiez plutôt le sens de montage ( entrée DIN à droite, vu de face ).")}</p>
+    ${S.ESP=="ESP8266"?F.sel("cablage",T("Câblage de l'afficheur"),N([[0,"Actuel ( CS sur D8 )"],[1,"Ancien Notifheure avant la V1 ( CS sur D6 )"]]),S.CABLAGE)+'<p class="hint">'+T("Afficheur éteint ou bloqué sur « Reboot ... » après une mise à jour, alors que l'interface web fonctionne : choisissez l'autre câblage, puis enregistrez.")+'</p>':""}</section>
+  <section class="c"><h2>${T("Options matérielles")}</h2>
+    ${F.sel("typeled",T("Sortie visuelle")+(S.OPT_SORTIE?"":" · "+T("non compilée")),TYPELED,S.TYPELED,S.OPT_SORTIE?"":" disabled")}
+    ${F.sel("typeaudio",T("Sortie son")+(S.OPT_AUDIO?"":" · "+T("non compilée")),TYPEAUDIO,S.TYPEAUDIO,S.OPT_AUDIO?"":" disabled")}
+    ${F.sw("btn1",T("Bouton {0}",1)+(S.OPT_BOUTONS?"":" · "+T("non compilé")),S.BTN1,S.OPT_BOUTONS?"":" disabled")}
+    ${F.sw("btn2",T("Bouton {0}",2)+(S.OPT_BOUTONS?"":" · "+T("non compilé")),S.BTN2,S.OPT_BOUTONS?"":" disabled")}
+    <div class="row" style="margin-top:6px"><span>${T("Capteur température")}</span><span>${!S.OPT_HOME?dot("",T("Non compilé")):S.DHT?dot("ok",esc(S.DHTMODEL)):dot("",T("Absent"))}</span></div>
+    <div class="row"><span>${T("Photocellule")}</span><span>${!S.OPT_PHOTOCELL?dot("",T("Non compilée")):S.PHOTOCELL?dot("ok",T("Détectée")):dot("",T("Absente"))}</span></div>
+    <p class="hint">${T("Les options non compilées s'activent dans include/pins.h.")}</p></section>
+  <section class="c wide"><p class="mu">${T("L'enregistrement redémarre le Notifheure.")}</p><div class="btns full"><button>${T("Enregistrer et redémarrer")}</button></div></section></form>`},
 init(){
   let zp=(S.ZP||[]).slice();
   const el=$("fs").elements;
-  const tzCheck=()=>{const v=el.tzname.value.trim();try{new Intl.DateTimeFormat("fr",{timeZone:v});const o=tzOff(v);$("tzinfo").textContent="Décalage actuel : UTC"+(o>=0?"+":"")+(o/60)+" · heure : "+new Date().toLocaleTimeString("fr-FR",{timeZone:v,hour:"2-digit",minute:"2-digit"});el.tzname.setCustomValidity("");el.tzoffset.value=o}catch(e){$("tzinfo").textContent="Fuseau horaire inconnu";el.tzname.setCustomValidity("Fuseau horaire inconnu")}};
+  const tzCheck=()=>{const v=el.tzname.value.trim();try{new Intl.DateTimeFormat("fr",{timeZone:v});const o=tzOff(v);$("tzinfo").textContent=T("Décalage actuel :")+" UTC"+(o>=0?"+":"")+(o/60)+" · "+T("heure :")+" "+new Date().toLocaleTimeString(LOC,{timeZone:v,hour:"2-digit",minute:"2-digit"});el.tzname.setCustomValidity("");el.tzoffset.value=o}catch(e){$("tzinfo").textContent=T("Fuseau horaire inconnu");el.tzname.setCustomValidity(T("Fuseau horaire inconnu"))}};
   el.tzname.oninput=tzCheck;tzCheck();
   $("btz").onclick=()=>{el.tzname.value=Intl.DateTimeFormat().resolvedOptions().timeZone;tzCheck()};
   const zones=()=>{
@@ -640,53 +669,109 @@ init(){
     mz.min=used<md?1:0;mz.max=maxMsg;if(+mz.value>maxMsg)mz.value=maxMsg;if(+mz.value<+mz.min)mz.value=mz.min;$("maxzonemsg_o").textContent=mz.value;
     $("wmsg").style.display=maxMsg>0?"":"none";
     const n=+mz.value;let t="";
-    if(n>0){const tz=Math.floor((md-used)/n),rest=(md-used)%n;t=n+" zone(s) de "+tz+" matrice(s)"+(rest?", la dernière zone reçoit les "+rest+" matrice(s) restante(s)":"")}
-    else if(md>used)t=(md-used)+" matrice(s) inutilisée(s)";
+    if(n>0){const tz=Math.floor((md-used)/n),rest=(md-used)%n;t=T("{0} zone(s) de {1} matrice(s)",n,tz)+(rest?T(", la dernière zone reçoit les {0} matrice(s) restante(s)",rest):"")}
+    else if(md>used)t=T("{0} matrice(s) inutilisée(s)",md-used);
     $("zinfo").textContent=t;
     $("wperso").style.display=n>0?"":"none";if(!n)el.perso.checked=false;
     const cnt=(xl?n+1:n)+1;
     if(zp.length!==cnt||zp.some(v=>v>=cnt))zp=[...Array(cnt).keys()];
     $("zl").style.display=el.perso.checked?"":"none";
-    $("zl").innerHTML=zp.map((v,i)=>`<li><b>${i}</b><span>${esc(zoneName(v,xl))}</span><button type="button" class="sec" data-m="${i}" data-d="-1"${i?"":" disabled"}>▲</button><button type="button" class="sec" data-m="${i}" data-d="1"${i<cnt-1?"":" disabled"}>▼</button></li>`).join("");
+    $("zl").innerHTML=zp.map((v,i)=>`<li><b>${i}</b><span>${esc(T(zoneName(v,xl)))}</span><button type="button" class="sec" data-m="${i}" data-d="-1"${i?"":" disabled"}>▲</button><button type="button" class="sec" data-m="${i}" data-d="1"${i<cnt-1?"":" disabled"}>▼</button></li>`).join("");
   };
   $("zl").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.m,j=i+ +b.dataset.d;[zp[i],zp[j]]=[zp[j],zp[i]];zones()};
   $("fs").oninput=zones;$("fs").onchange=zones;zones();
   $("fs").onsubmit=ev=>{ev.preventDefault();if(!$("fs").reportValidity())return;
-    if(!confirm("Enregistrer la configuration matérielle et redémarrer le Notifheure ?"))return;
+    if(!confirm(T("Enregistrer la configuration matérielle et redémarrer le Notifheure ?")))return;
     const o={name:el.name.value.trim(),tzname:el.tzname.value.trim(),tzoffset:el.tzoffset.value,xl:el.XL.checked,maxdisplay:el.maxdisplay.value,zonetime:el.zonetime.value,maxzonemsg:el.maxzonemsg.value,perso:el.perso.checked,zp:zp.join(",")+",",typematrice:el.typematrice.value,setup:true};if(el.cablage)o.cablage=el.cablage.value;
     if(S.OPT_SORTIE)o.typeled=el.typeled.value;if(S.OPT_AUDIO)o.typeaudio=el.typeaudio.value;if(S.OPT_BOUTONS){o.btn1=el.btn1.checked;o.btn2=el.btn2.checked}
     sendConfig(o,true);
   };
 }};
+
+/* ---------- TELECHARGEMENT ( envoi de fichiers , comme la page /Upload ) ---------- */
+P["files"]={nav:N("Téléchargement"),html:()=>`
+<section class="c wide"><h2>${T("Envoyer un fichier")}</h2><form id="fu">
+  <p><b>${T("Configuration")}</b> ( .json ) : ${T("remplace la configuration, puis le Notifheure redémarre.")}</p>
+  <p><b>${T("Interface web")}</b> ( index.html.gz, upload.html, favicon.ico ) : ${T("sans redémarrage, la configuration est gardée.")}</p>
+  <label class="file"><input type="file" id="ufile" accept=".json,.gz,.html,.ico"><span class="fb">${T("Choisir un fichier")}</span><span class="mu" id="uname"></span></label>
+  <div class="btns"><button id="ugo">${T("Envoyer")}</button></div></form></section>`,
+init(){
+  // bouton du navigateur remplacé : il s'affiche dans la langue du systeme
+  const nom=()=>{const f=$("ufile").files[0];$("uname").textContent=f?f.name:T("Aucun fichier choisi");$("ugo").disabled=!f};
+  $("ufile").onchange=nom;nom();
+  $("fu").onsubmit=async ev=>{ev.preventDefault();
+    const f=$("ufile").files[0],b=$("ugo");if(!f)return;
+    const cfg=/\.json$/i.test(f.name);
+    if(!cfg&&!["index.html.gz","upload.html","favicon.ico"].includes(f.name)){toast(T("Fichier refusé. Noms acceptés : {0}","*.json, index.html.gz, upload.html, favicon.ico"),6000);return}
+    if(!f.size){toast(T("Fichier vide"),4000);return}
+    if(cfg){
+      let j=null;try{j=JSON.parse(await f.text())}catch(e){}
+      if(!j||typeof j!=="object"||Array.isArray(j)){toast(T("JSON invalide"),4000);return}
+      if(!confirm(T("Remplacer la configuration et redémarrer le Notifheure ?")))return;
+    }
+    const d=new FormData();d.append("file",f,f.name);b.disabled=true;b.textContent=T("Envoi en cours...");
+    try{
+      await req("/Upload",{method:"POST",body:d,timeout:60000});
+      if(cfg)waitReboot();
+      else{toast(T("Fichier enregistré"),3000);$("fu").reset();if(f.name==="index.html.gz")setTimeout(()=>location.reload(),1500)}
+    }catch(e){toast(T(/refusé/.test(e.message)?e.message:"Erreur d'envoi"),5000)}
+    b.textContent=T("Envoyer");nom();
+  };
+}};
 function tzOff(tz){const d=new Date();d.setSeconds(0,0);const p={};new Intl.DateTimeFormat("en-US",{timeZone:tz,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric"}).formatToParts(d).forEach(x=>p[x.type]=+x.value);return Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute)-d.getTime())/60000)}
 
+/* ---------- choix de la langue ( drapeau du menu ) ---------- */
+const drapeau=l=>'<span class="flag">'+((LANGS[l]||{}).drapeau||l)+"</span>";
+function setLang(){
+  lang=langChoix()||langAuto();LOC=(LANGS[lang]||{}).locale||"fr-FR";formats();
+  document.documentElement.lang=lang;
+  $("err").textContent=T("Notifheure injoignable - nouvelle tentative...");
+  $("nav").innerHTML=ROUTES.map(r=>`<a href="#/${r}" data-r="${r}">${T(P[r].nav)}</a>`).join("")+`<a href="#/config" data-r="admin">${GEAR}</a><button type="button" id="blang" title="${T("Langue")}" aria-label="${T("Langue")}" aria-haspopup="true">${drapeau(lang)}</button>`;
+  $("blang").onclick=e=>{e.stopPropagation();langMenu()};
+  majAffiche();
+}
+function langFerme(){const m=$("lmenu");if(m)m.remove()}
+function langMenu(){
+  if($("lmenu")){langFerme();return}
+  const m=document.createElement("div"),c=langChoix(),b=$("blang").getBoundingClientRect();m.id="lmenu";
+  m.innerHTML=Object.keys(LANGS).map(l=>`<button type="button" data-l="${l}" lang="${l}"${l===c?' class="on"':""}>${drapeau(l)}${esc(LANGS[l].nom)}</button>`).join("")+`<button type="button" data-l=""${c?"":' class="on"'}>${T("Langue du navigateur")}</button>`;
+  m.style.right=Math.max(6,innerWidth-b.right)+"px";
+  if(b.top>innerHeight/2)m.style.bottom=innerHeight-b.top+6+"px";else m.style.top=b.bottom+6+"px";
+  m.onclick=e=>{const t=e.target.closest("button");if(!t)return;langFerme();
+    if(dirty&&!confirm(T("Les modifications non enregistrées seront perdues. Changer de langue ?")))return;
+    try{if(t.dataset.l)localStorage.setItem("lang",t.dataset.l);else localStorage.removeItem("lang")}catch(x){}
+    setLang();route()};
+  document.body.appendChild(m);m.firstChild.focus();
+}
+document.addEventListener("click",e=>{if(!e.target.closest("#lmenu"))langFerme()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("lmenu")){langFerme();$("blang").focus()}});
+
 /* ================= ROUTEUR ================= */
-const ROUTES=["","notif","timer","alarm","infos"],ADMIN=["config","setup"]; // ADMIN : onglets de la page Réglages ( roue crantée )
+const ROUTES=["","notif","timer","alarm","infos"],ADMIN=["config","setup","files"]; // ADMIN : onglets de la page Réglages ( roue crantée )
 const GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.17-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-$("nav").innerHTML=ROUTES.map(r=>`<a href="#/${r}" data-r="${r}">${P[r].nav}</a>`).join("")+`<a href="#/config" data-r="admin" title="Réglages" aria-label="Réglages">${GEAR}</a>`;
 let dirty=false; // saisie non enregistrée dans l'onglet affiché
-app.addEventListener("change",()=>{dirty=ADMIN.includes(curRoute)});
-const tabs=r=>S.SETUP?`<div class="tabs wide">${ADMIN.map(t=>`<a href="#/${t}"${t===r?' class="on" aria-current="page"':""}>${P[t].nav}</a>`).join("")}</div>`:"";
-const majBandeau=()=>{const t=majDispo();return t?'<section class="c wide">'+dot("wa","Une nouvelle version est disponible")+" : "+majLien(t)+"</section>":""};
-const logout=()=>S.SECURE?'<section class="c wide"><div class="btns full" style="margin:0"><button type="button" class="sec" id="blo">Se déconnecter</button></div></section>':"";
+app.addEventListener("change",()=>{dirty=curRoute==="config"||curRoute==="setup"});
+const tabs=r=>S.SETUP?`<div class="tabs wide">${ADMIN.map(t=>`<a href="#/${t}"${t===r?' class="on" aria-current="page"':""}>${T(P[t].nav)}</a>`).join("")}</div>`:"";
+const majBandeau=()=>{const t=majDispo();return t?'<section class="c wide">'+dot("wa",T("Une nouvelle version est disponible"))+" : "+majLien(t)+"</section>":""};
+const logout=()=>S.SECURE?'<section class="c wide"><div class="btns full" style="margin:0"><button type="button" class="sec" id="blo">'+T("Se déconnecter")+'</button></div></section>':"";
 async function route(){
   let r=location.hash.replace(/^#\/?/,"");if(!P[r])r="";
   if(page&&page.leave)page.leave();
   if($("lno"))$("lno").click(); // fenetre de mot de passe restée ouverte : fermée en changeant de page
   curRoute=r;page=P[r];
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.r===(ADMIN.includes(r)?"admin":r)));
-  if(!S.NOM&&!(await load())){app.innerHTML='<section class="c wide">Impossible de joindre le Notifheure. <button onclick="location.reload()">Réessayer</button></section>';return}
+  if(!S.NOM&&!(await load())){app.innerHTML='<section class="c wide">'+T("Impossible de joindre le Notifheure.")+' <button onclick="location.reload()">'+T("Réessayer")+'</button></section>';return}
   if(!S.SETUP&&r!=="setup"){location.hash="#/setup";return}
   const adm=ADMIN.includes(r);dirty=false;
   if(adm&&S.SECURE&&!pwOk){ // page Réglages : mot de passe demandé des l'ouverture
-    app.innerHTML='<section class="c wide mu">Vérification du mot de passe...</section>';
+    app.innerHTML='<section class="c wide mu">'+T("Vérification du mot de passe...")+'</section>';
     let ko="";try{await getT("/Config");pwOk=true}catch(e){ko=/refusé/.test(e.message)?e.message:"Erreur de communication"}
     if(curRoute!==r)return;
-    if(ko){app.innerHTML='<section class="c wide"><h2>Réglages</h2><p>'+esc(ko)+'. Cette page est protégée ( utilisateur : <b>admin</b> ).</p><div class="btns"><button id="bre">Réessayer</button></div></section>';$("bre").onclick=route;return}
+    if(ko){app.innerHTML='<section class="c wide"><h2>'+T("Réglages")+'</h2><p>'+esc(T(ko))+'. '+T("Cette page est protégée ( utilisateur : {0} ).","<b>admin</b>")+'</p><div class="btns"><button id="bre">'+T("Réessayer")+'</button></div></section>';$("bre").onclick=route;return}
   }
-  app.innerHTML=adm?tabs(r)+majBandeau()+page.html()+logout():page.html();document.title="NotifheureXL "+(S.NOM||"")+" · "+page.nav;
-  if($("blo"))$("blo").onclick=()=>{setPw("");location.hash="#/";toast("Déconnecté")};
-  document.querySelectorAll(".tabs a").forEach(a=>a.onclick=e=>{if(dirty&&!a.classList.contains("on")&&!confirm("Les modifications non enregistrées seront perdues. Changer d'onglet ?"))e.preventDefault()});
+  app.innerHTML=adm?tabs(r)+majBandeau()+page.html()+logout():page.html();document.title="NotifheureXL "+(S.NOM||"")+" · "+T(page.nav);
+  if($("blo"))$("blo").onclick=()=>{setPw("");location.hash="#/";toast(T("Déconnecté"))};
+  document.querySelectorAll(".tabs a").forEach(a=>a.onclick=e=>{if(dirty&&!a.classList.contains("on")&&!confirm(T("Les modifications non enregistrées seront perdues. Changer d'onglet ?")))e.preventDefault()});
   if(page.init)page.init();if(page.update)page.update();window.scrollTo(0,0);
   majVerif();
 }
@@ -694,8 +779,8 @@ async function route(){
 const legacy={Options:"",Infos:"infos",Setup:"setup",Minuteur:"timer",Alarme:"alarm"};
 const pg=new URLSearchParams(location.search).get("page");
 if(pg!==null){history.replaceState(null,"","/#/"+(legacy[pg]||""))}
-window.addEventListener("hashchange",route);
-route();
+window.addEventListener("hashchange",()=>{langFerme();route()});
+setLang();route();
 setInterval(tick,1000);
 // rafraichissement des pages d'etat ( pas des formulaires )
 setInterval(async()=>{if(document.hidden||!page||!page.update||curRoute==="config"||curRoute==="setup")return;if(await load())page.update()},10000);
