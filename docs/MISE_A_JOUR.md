@@ -137,7 +137,7 @@ La page *Réglages* de la nouvelle interface donne aussi accès à cet import (b
 
 Ouvrez `http://192.168.1.50/` : la nouvelle interface s'affiche.
 
-- **Infos** : la version du firmware est **2.0.2** et la version de l'interface **3.0.0**.
+- **Infos** : la version du firmware est **2.0.2** et la version de l'interface **3.0.0** ou plus.
 - **Réglages** (⚙️), onglet **Paramétrage** : vos réglages MQTT, URLs et messages sont revenus.
 - **Accueil** : la ligne *MQTT* indique le nom de votre serveur avec un point vert.
 - **Home Assistant** : les entités du Notifheure sont de nouveau disponibles, avec les mêmes identifiants (`entity_id`). Vos automatisations et tableaux de bord continuent de fonctionner.
@@ -253,6 +253,14 @@ Le mot de passe est gardé lors des mises à jour. Il n'est pas chiffré sur le 
 - ESP32 : `python -m esptool --chip esp32 --port COM3 erase_region 0x9000 0x5000` (efface aussi le WiFi)
 
 Le nom, les zones, le type de matrice et le câblage de l'afficheur seront à ressaisir dans **Réglages** (⚙️), onglet **Matériel**.
+
+---
+
+## Savoir si une nouvelle version est disponible
+
+À partir de la version **3.1.0** de l'interface, la page **Infos** indique « À jour » ou « Version ... disponible », avec un lien vers la page de téléchargement. Un point orange apparaît aussi sur la roue crantée ⚙️. L'installation reste manuelle.
+
+C'est votre navigateur qui interroge GitHub, au plus une fois par jour. Sans accès à Internet, le Notifheure fonctionne normalement. Pour ne rien envoyer à GitHub, décochez **Vérifier les nouvelles versions** dans la page **Infos** : ce choix est gardé dans le navigateur utilisé.
 
 ---
 

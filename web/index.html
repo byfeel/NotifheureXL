@@ -23,6 +23,8 @@ nav{display:flex;gap:2px;overflow-x:auto}
 nav a{padding:7px 11px;border-radius:8px;text-decoration:none;color:var(--mu);font-weight:500;white-space:nowrap;font-size:14px}
 nav a.on{background:var(--in);color:var(--ac)}
 nav svg{display:block;width:20px;height:20px;margin:auto}
+nav a{position:relative}
+nav a.maj:after{content:"";position:absolute;top:5px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:var(--wa)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd)}
 .tabs a{flex:1;max-width:220px;padding:10px;text-align:center;text-decoration:none;color:var(--mu);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs a.on{color:var(--ac);border-color:var(--ac)}
@@ -107,7 +109,7 @@ pre,code{font-size:12px;background:var(--in);border-radius:6px;padding:1px 4px;w
 <div id="wait"><div id="waitTxt"></div></div>
 <script>
 "use strict";
-const UI_VERSION="3.0.0";
+const UI_VERSION="3.1.0";
 const $=id=>document.getElementById(id);
 const app=$("app");
 let S={},page=null,curRoute="",clockBase=0,clockAt=0;
@@ -404,6 +406,35 @@ update(){
   $("als").textContent=S.REV?"Active · "+(j.length?j.join(" "):"aucun jour sélectionné"):"Inactive";
 }};
 
+/* ---------- NOUVELLE VERSION ----------
+   c'est le navigateur qui interroge GitHub , au plus une fois par jour ( 1 h apres un echec ) : rien n'est demandé au Notifheure.
+   reglage et resultat gardés dans le navigateur */
+const DEPOT="byfeel/NotifheureXL";
+const maj={get:()=>{try{return JSON.parse(localStorage.getItem("maj"))||{}}catch(e){return {}}},set:o=>{try{localStorage.setItem("maj",JSON.stringify(o))}catch(e){}}};
+const num=v=>String(v||"").replace(/^v/i,"").split(".").map(Number);
+function plusRecente(a,b){a=num(a);b=num(b);for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0}return false}
+const majDispo=()=>{const m=maj.get();return !m.off&&m.tag&&plusRecente(m.tag,S.VERSION)?m.tag:""};
+const majLien=t=>'<a href="https://github.com/'+DEPOT+'/releases/tag/'+encodeURIComponent(t)+'" target="_blank" rel="noopener">Voir la version '+esc(t)+"</a>";
+function majTxt(){const m=maj.get(),t=majDispo();return m.off?"Vérification désactivée":t?dot("wa","Version "+esc(t)+" disponible")+"<br>"+majLien(t):m.tag?dot("ok","À jour"):"Non vérifié"}
+function majAffiche(){
+  const t=majDispo(),g=document.querySelector('nav a[data-r="admin"]');
+  g.classList.toggle("maj",!!t);g.title=t?"Réglages ( version "+t+" disponible )":"Réglages";g.setAttribute("aria-label",g.title);
+  if($("majv"))$("majv").innerHTML=majTxt();
+}
+let majEnCours=false;
+async function majVerif(){
+  const m=maj.get(),age=Date.now()-(m.t||0);
+  if(!m.off&&!majEnCours&&!(age>=0&&age<(m.ko?36e5:864e5))){
+    majEnCours=true;
+    const c=new AbortController(),to=setTimeout(()=>c.abort(),8000);let tag="";
+    try{const x=await fetch("https://api.github.com/repos/"+DEPOT+"/releases/latest",{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer"});
+      if(x.ok){const j=await x.json();if(/^v?\d+(\.\d+){1,3}$/.test(j.tag_name))tag=j.tag_name}}catch(e){}
+    clearTimeout(to);majEnCours=false;
+    const n=maj.get();n.t=Date.now();n.ko=!tag;if(tag)n.tag=tag;maj.set(n);
+  }
+  majAffiche();
+}
+
 /* ---------- INFOS ---------- */
 P["infos"]={nav:"Infos",html:()=>{
   const r=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`;
@@ -412,7 +443,8 @@ P["infos"]={nav:"Infos",html:()=>{
   if(S.INFO&&S.INFO.indexOf(":")>0){const e=S.INFO.split(":"),u=[S.URL_UPD,S.URL_ACT1,S.URL_ACT2,S.URL_ACT3][+e[0]];box=(e[0]=="0"?"URL update":"URL "+e[0])+" : "+esc(u)+(e[1]=="200"?" ( succès )":" ( code "+esc(e[1])+" )")}
   return `<section class="c"><h2>Système</h2>
   ${r("Plateforme","<b>"+esc(S.ESP)+"</b><br><span class=mu>"+esc(S.PLATFORM||"")+"</span>")}
-  ${r("Version firmware",esc(S.VERSION))}${r("Version interface",UI_VERSION)}
+  ${r("Version firmware",esc(S.VERSION))}${r("Version interface",UI_VERSION)}${r("Mise à jour",'<span id="majv">'+majTxt()+"</span>")}
+  <label class="sw"><span>Vérifier les nouvelles versions<br><span class="mu">une fois par jour, sur GitHub, par ce navigateur</span></span><input type="checkbox" id="majon"${maj.get().off?"":" checked"}></label>
   ${r("Mémoire libre",S.HEAP?Math.round(S.HEAP/1024)+" Ko":"-")}
   ${r("En marche depuis",dur(S.UPTIME))}${r("Date / heure",dt(S.DATE))}
   ${r("Serveur NTP",esc(S.NTPSERVER))}${r("Première synchro",dt(S.STARTTIME))}${r("Dernière synchro",dt(S.LASTSYNCHRO))}
@@ -448,6 +480,7 @@ P["infos"]={nav:"Infos",html:()=>{
 init(){
   $("bh").onclick=async()=>{const x=$("xtra");x.style.display="";x.innerHTML='<h2>Historique</h2><table id="hist3"></table>';await loadHisto("hist3",50);x.scrollIntoView({behavior:"smooth"})};
   $("bm").onclick=searchMdns;
+  $("majon").onchange=e=>{maj.set(e.target.checked?{}:{off:true});majAffiche();majVerif()};
   if($("bha"))$("bha").onclick=async()=>{try{toast(await getT("/Config?mqttconfig=1"))}catch(e){toast("Erreur")}};
 }};
 async function searchMdns(){
@@ -633,6 +666,7 @@ $("nav").innerHTML=ROUTES.map(r=>`<a href="#/${r}" data-r="${r}">${P[r].nav}</a>
 let dirty=false; // saisie non enregistrée dans l'onglet affiché
 app.addEventListener("change",()=>{dirty=ADMIN.includes(curRoute)});
 const tabs=r=>S.SETUP?`<div class="tabs wide">${ADMIN.map(t=>`<a href="#/${t}"${t===r?' class="on" aria-current="page"':""}>${P[t].nav}</a>`).join("")}</div>`:"";
+const majBandeau=()=>{const t=majDispo();return t?'<section class="c wide">'+dot("wa","Une nouvelle version est disponible")+" : "+majLien(t)+"</section>":""};
 const logout=()=>S.SECURE?'<section class="c wide"><div class="btns full" style="margin:0"><button type="button" class="sec" id="blo">Se déconnecter</button></div></section>':"";
 async function route(){
   let r=location.hash.replace(/^#\/?/,"");if(!P[r])r="";
@@ -649,10 +683,11 @@ async function route(){
     if(curRoute!==r)return;
     if(ko){app.innerHTML='<section class="c wide"><h2>Réglages</h2><p>'+esc(ko)+'. Cette page est protégée ( utilisateur : <b>admin</b> ).</p><div class="btns"><button id="bre">Réessayer</button></div></section>';$("bre").onclick=route;return}
   }
-  app.innerHTML=adm?tabs(r)+page.html()+logout():page.html();document.title="NotifheureXL "+(S.NOM||"")+" · "+page.nav;
+  app.innerHTML=adm?tabs(r)+majBandeau()+page.html()+logout():page.html();document.title="NotifheureXL "+(S.NOM||"")+" · "+page.nav;
   if($("blo"))$("blo").onclick=()=>{setPw("");location.hash="#/";toast("Déconnecté")};
   document.querySelectorAll(".tabs a").forEach(a=>a.onclick=e=>{if(dirty&&!a.classList.contains("on")&&!confirm("Les modifications non enregistrées seront perdues. Changer d'onglet ?"))e.preventDefault()});
   if(page.init)page.init();if(page.update)page.update();window.scrollTo(0,0);
+  majVerif();
 }
 // anciennes adresses ( /opt , /infos ... redirigées par le firmware vers /?page=... )
 const legacy={Options:"",Infos:"infos",Setup:"setup",Minuteur:"timer",Alarme:"alarm"};
