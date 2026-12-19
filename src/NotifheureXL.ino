@@ -7,7 +7,7 @@
 // *********  Byfeel 2019 ***********************
 // **********************************************
 #define ARDUINOJSON_USE_LONG_LONG 1
-#define _VERSION "2.0.0"
+#define _VERSION "2.0.1"
 #define _HARDWARE "NotifheureXL"
 #define _VINTERFACE ""
 //**************************

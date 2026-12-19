@@ -1,6 +1,12 @@
 # Notifheure XL
 
-**Mise à jour vers la 2.0.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.0.1 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+
+******************************
+Version 2.0.1
+******************************
+* Code source découpé en plusieurs fichiers ( même fonctionnement )
+* Journal de démarrage : fichier à l'origine d'un redémarrage
 
 ******************************
 Version 2.0.0 - interface web V3
