@@ -1,6 +1,18 @@
 # Notifheure XL
 
-**Mise à jour vers la 2.0.2 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.0.3 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+
+**Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
+
+******************************
+Version 2.0.3
+******************************
+* Interface 3.1.0 : indication d'une nouvelle version publiée sur GitHub ( désactivable , page Infos )
+* Correction : action Url en fin de minuteur et a l'alarme ( l'affichage des secondes changeait a la place )
+* Correction : réglages perdus si une requête /Config mélangeait parametrage et materiel
+* Correction : numéro de mélodie inexistant
+* Correction : les secondes masquées par le minuteur ou l'alarme ( horloge de 4 matrices ) reviennent ensuite
+* Documentation de l'API HTTP et MQTT
 
 ******************************
 Version 2.0.2

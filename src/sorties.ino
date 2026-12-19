@@ -51,7 +51,7 @@ switch (hardConfig.typeAudio) {
           //  String song= "AdamsFami:d=4,o=6,b=127:8c,f,8a,f,8c,b5,2g,8f,e,8g,e,8e5,a5,2f,8c,f,8a,f,8c,b5,2g,8f,e,8c,d,8e,1f,8c,8d,8e,8f,1p,8d,8e,8f_,8g,1p,8d,8e,8f_,8g,p,8d,8e,8f_,8g,p,c,8e,1f";
                 notifAudio.state=true;
 
-                rtttl::begin(AUDIOPINTX, buzMusic[notifAudio.fx]);
+                rtttl::begin(AUDIOPINTX, buzMusic[constrain(notifAudio.fx,0,(int)NB_MUSIC)]);
             //    rtttl::begin(AUDIOPINTX, song);
                 rtttl::play();
              }
@@ -282,7 +282,8 @@ void BoutonAction(byte btn , byte btnclic ) {
 int actionClick=0;
 int m=0;
 static byte clicstate=1;
-if (btn==10) actionClick=btnclic;
+// minuteur et alarme : 1 a 3 = Url Action 1 a 3 ( interface web ) , 8 a 10 acceptés aussi
+if (btn==10) actionClick=(btnclic>=1 && btnclic<=3) ? btnclic+7 : btnclic;
 else if (btnclic < 4 ) {
       if (btn==1) actionClick=configSys.clic[btnclic-1];
       else if (btn==2) actionClick=configSys.clic[btnclic+2];

@@ -579,94 +579,92 @@ void optionsSplit(bool *Opt,String Val,char split,size_t maxT) {
 
 String setConfig(String key,String value) {
   String rep="Aucune modification";
-  bool memupcfg=false;
-  if (upCfg==10) memupcfg=true;
   int maxMsg;
   String val;
-     if (key=="xl") if (optionsBool(&hardConfig.XL,value)) upCfg=2;
-        if (key=="maxdisplay") {optionsNum(&hardConfig.maxDisplay,value,4,80);upCfg=2;}
-        if (key=="zonetime") {optionsNum(&hardConfig.zoneTime,value,4,hardConfig.maxDisplay);upCfg=2;}
+     if (key=="xl") if (optionsBool(&hardConfig.XL,value)) upCfg|=CFG_EEPROM;
+        if (key=="maxdisplay") {optionsNum(&hardConfig.maxDisplay,value,4,80);upCfg|=CFG_EEPROM;}
+        if (key=="zonetime") {optionsNum(&hardConfig.zoneTime,value,4,hardConfig.maxDisplay);upCfg|=CFG_EEPROM;}
         if (key=="maxzonemsg") {
           maxMsg=floor(hardConfig.maxDisplay - hardConfig.zoneTime);
           // au plus MAX zones au total ( 1 ou 2 zones horloge + zones message )
           if (maxMsg > MAX-1) maxMsg = MAX-1;
           optionsNum(&hardConfig.maxZonesMsg,value,0,maxMsg);
-          upCfg=2;
+          upCfg|=CFG_EEPROM;
         }
-        if (key=="perso") if (optionsBool(&hardConfig.perso,value)) upCfg=2;
-        if (key=="charoff") {configSys.charOff=value.toInt(); upCfg=1;}
-        if (key=="setup") if (optionsBool(&hardConfig.setup,value)) upCfg=2;
-        if (key=="zp") {optionsSplit(hardConfig.ZP,value,',',ARRAY_LEN(hardConfig.ZP));upCfg=2;}
-        if (key=="speed") {optionsNum(&configSys.scrollSpeed,value,5,100);upCfg=1;}
-        if (key=="pause") {optionsNum(&configSys.pauseTime,value,0,180);upCfg=1;}
-        if (key=="debug") if (optionsBool(&configSys.DEBUG,value)) upCfg=1;
-        if (key=="automsg") if (optionsBool(&configSys.ALN,value)) upCfg=1;
-        if (key=="box") if (optionsBool(&configSys.box,value)) upCfg=1;
+        if (key=="perso") if (optionsBool(&hardConfig.perso,value)) upCfg|=CFG_EEPROM;
+        if (key=="charoff") {configSys.charOff=value.toInt(); upCfg|=CFG_JSON;}
+        if (key=="setup") if (optionsBool(&hardConfig.setup,value)) upCfg|=CFG_EEPROM;
+        if (key=="zp") {optionsSplit(hardConfig.ZP,value,',',ARRAY_LEN(hardConfig.ZP));upCfg|=CFG_EEPROM;}
+        if (key=="speed") {optionsNum(&configSys.scrollSpeed,value,5,100);upCfg|=CFG_JSON;}
+        if (key=="pause") {optionsNum(&configSys.pauseTime,value,0,180);upCfg|=CFG_JSON;}
+        if (key=="debug") if (optionsBool(&configSys.DEBUG,value)) upCfg|=CFG_JSON;
+        if (key=="automsg") if (optionsBool(&configSys.ALN,value)) upCfg|=CFG_JSON;
+        if (key=="box") if (optionsBool(&configSys.box,value)) upCfg|=CFG_JSON;
 
-        if (key=="post") if (optionsBool(&configSys.post,value)) upCfg=1;
+        if (key=="post") if (optionsBool(&configSys.post,value)) upCfg|=CFG_JSON;
         if (key=="flag") if(validString(value,0,10)) {
           val=value;
             val.toCharArray(configSys.hflag,sizeof(configSys.hflag));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
         if (key=="url1") if(validString(value,0,130)) {
           val=value;
             val.toCharArray(configSys.URL_Action1,sizeof(configSys.URL_Action1));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
         if (key=="data1") if(validString(value,2,100)) {
           val=value;
             val.toCharArray(configSys.URL_Data1,sizeof(configSys.URL_Data1));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
         if (key=="url2") if(validString(value,0,130)) {
           val=value;
             val.toCharArray(configSys.URL_Action2,sizeof(configSys.URL_Action2));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
           if (key=="data2") if(validString(value,2,100)) {
           val=value;
             val.toCharArray(configSys.URL_Data2,sizeof(configSys.URL_Data2));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
         if (key=="url3") if(validString(value,0,130)) {
           val=value;
             val.toCharArray(configSys.URL_Action3,sizeof(configSys.URL_Action3));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
         if (key=="data3") if(validString(value,2,100)) {
           val=value;
             val.toCharArray(configSys.URL_Data3,sizeof(configSys.URL_Data3));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
         if (key=="urlbox") if(validString(value,0,130)) {
           val=value;
             val.toCharArray(configSys.URL_Update,sizeof(configSys.URL_Update));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
       if (key=="dataupd") if(validString(value,2,100)) {
           val=value;
             val.toCharArray(configSys.URL_Dataupd,sizeof(configSys.URL_Dataupd));
-            upCfg=1;
+            upCfg|=CFG_JSON;
         }
-        if (key=="action") {optionsSplit(configSys.action,value,',',ARRAY_LEN(configSys.action));upCfg=1;}
-        if (key=="broker") if (optionsBool(&configSys.broker,value)) {upCfg=10;}
+        if (key=="action") {optionsSplit(configSys.action,value,',',ARRAY_LEN(configSys.action));upCfg|=CFG_JSON;}
+        if (key=="broker") if (optionsBool(&configSys.broker,value)) {upCfg|=CFG_JSON|CFG_REBOOT;}
         if (key=="ipbroker") if (validString(value,8,50))
             {  val=value;
               val.toCharArray(configSys.servbroker,sizeof(configSys.servbroker));
-              upCfg=1;
+              upCfg|=CFG_JSON;
             }
         if (key=="ubroker") if (validString(value,1,20))
                   {  val=value;
                     val.toCharArray(configSys.userbroker,sizeof(configSys.userbroker));
-                    upCfg=1;
+                    upCfg|=CFG_JSON;
 
                   }
         // le masque renvoyé tel quel par l'interface web ne remplace pas le mot de passe
         if (key=="pbroker") if (value!=PASS_MASK && validString(value,1,20))
                   {  val=value;
                     val.toCharArray(configSys.passbroker,sizeof(configSys.passbroker));
-                    upCfg=1;
+                    upCfg|=CFG_JSON;
                   }
         if (key=="prefixha") if (validString(value,1,20) && value!=configSys.prefixdiscovery)
           {  val=value;
@@ -675,40 +673,40 @@ String setConfig(String key,String value) {
               haDemande(HA_ANNONCE);
             }
             val.toCharArray(configSys.prefixdiscovery,sizeof(configSys.prefixdiscovery));
-            upCfg=1;
+            upCfg|=CFG_JSON;
           }
-        if (key=="ofh") { configSys.offsetH=value.toFloat();upCfg=1; }
-        if (key=="oft") { configSys.offsetT=value.toFloat();upCfg=1; }
-        if (key=="ha") if (optionsBool(&configSys.HA,value)) { upCfg=1; haAction=HA_RIEN; haDemande(configSys.HA ? HA_ANNONCE : HA_SUPPRIME); }
-        if (key=="portbroker") {optionsNum(&configSys.portbroker,value,1,65535);upCfg=1;}
-        if (key=="tempobroker") {optionsNum(&configSys.tempobroker,value,20,600);upCfg=1;}
-        if (key=="tempoddht") {optionsNum(&configSys.tempDDHT,value,1,120);upCfg=1;}
-        if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg=2;
-        if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg=2;
-        if (key=="clic") {optionsSplit(configSys.clic,value,',',ARRAY_LEN(configSys.clic));upCfg=1;}
-        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 3 : 0));upCfg=2;}
-        if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg=1;}
-        if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg=1;}
-        if (key=="color") {optionsNum(&configSys.fxcolor,value,0,7);upCfg=1;}
-        if (key=="fxcr") {optionsNum(&configSys.fxCR,value,0,5);upCfg=1;}
-        if (key=="fxal") {optionsNum(&configSys.fxAL,value,0,5);upCfg=1;}
-        if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,30);upCfg=1;}
-        if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,30);upCfg=1;}
-        if (key=="typematrice") {optionsNum(&hardConfig.matType,value,0,3);upCfg=2;}
-        if (key=="lummin") {optionsNum(&configSys.lumMin,value,0,15);upCfg=1;}
-        if (key=="lummax") {optionsNum(&configSys.lumMax,value,0,15);upCfg=1;}
-        if (key=="lumref") {optionsNum(&configSys.lumRef,value,20,1023);upCfg=1;}
-        if (key=="cablage") {optionsNum(&hardConfig.cablage,value,0,1);upCfg=2;}
-        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg=2;}
+        if (key=="ofh") { configSys.offsetH=value.toFloat();upCfg|=CFG_JSON; }
+        if (key=="oft") { configSys.offsetT=value.toFloat();upCfg|=CFG_JSON; }
+        if (key=="ha") if (optionsBool(&configSys.HA,value)) { upCfg|=CFG_JSON; haAction=HA_RIEN; haDemande(configSys.HA ? HA_ANNONCE : HA_SUPPRIME); }
+        if (key=="portbroker") {optionsNum(&configSys.portbroker,value,1,65535);upCfg|=CFG_JSON;}
+        if (key=="tempobroker") {optionsNum(&configSys.tempobroker,value,20,600);upCfg|=CFG_JSON;}
+        if (key=="tempoddht") {optionsNum(&configSys.tempDDHT,value,1,120);upCfg|=CFG_JSON;}
+        if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg|=CFG_EEPROM;
+        if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg|=CFG_EEPROM;
+        if (key=="clic") {optionsSplit(configSys.clic,value,',',ARRAY_LEN(configSys.clic));upCfg|=CFG_JSON;}
+        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 3 : 0));upCfg|=CFG_EEPROM;}
+        if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg|=CFG_JSON;}
+        if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg|=CFG_JSON;}
+        if (key=="color") {optionsNum(&configSys.fxcolor,value,0,7);upCfg|=CFG_JSON;}
+        if (key=="fxcr") {optionsNum(&configSys.fxCR,value,0,5);upCfg|=CFG_JSON;}
+        if (key=="fxal") {optionsNum(&configSys.fxAL,value,0,5);upCfg|=CFG_JSON;}
+        if (key=="aucr") {optionsNum(&configSys.fxSoundCR,value,0,NB_MUSIC);upCfg|=CFG_JSON;}
+        if (key=="aual") {optionsNum(&configSys.fxSoundAL,value,0,NB_MUSIC);upCfg|=CFG_JSON;}
+        if (key=="typematrice") {optionsNum(&hardConfig.matType,value,0,3);upCfg|=CFG_EEPROM;}
+        if (key=="lummin") {optionsNum(&configSys.lumMin,value,0,15);upCfg|=CFG_JSON;}
+        if (key=="lummax") {optionsNum(&configSys.lumMax,value,0,15);upCfg|=CFG_JSON;}
+        if (key=="lumref") {optionsNum(&configSys.lumRef,value,20,1023);upCfg|=CFG_JSON;}
+        if (key=="cablage") {optionsNum(&hardConfig.cablage,value,0,1);upCfg|=CFG_EEPROM;}
+        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg|=CFG_EEPROM;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
-          upCfg=2;
+          upCfg|=CFG_EEPROM;
         }
-        if (key=="tzoffset") { optionsNum(&hardConfig.Offset,value,-780,+840);upCfg=2;}
+        if (key=="tzoffset") { optionsNum(&hardConfig.Offset,value,-780,+840);upCfg|=CFG_EEPROM;}
         if (key=="ntpserver") if (validString(value,4,50)) {
                     val=value;
                     val.toCharArray(configSys.NTPSERVER,sizeof(configSys.NTPSERVER));
-                    upCfg=1;
+                    upCfg|=CFG_JSON;
             }
 
     //    if (key=="dstvalue") { optionsNum(&hardConfig.DSTvalue,server.arg(i),0,180);mem=2;}
@@ -717,29 +715,29 @@ String setConfig(String key,String value) {
                           val.toLowerCase();
                           val.toCharArray(configSys.hostName,sizeof(configSys.hostName));
                           //toLowerCase();
-                          upCfg=1;
+                          upCfg|=CFG_JSON;
                         }
         if (key=="name")  if (validString(value,3,20)) {
                             val=value;
                             val.toLowerCase();
                             val.toCharArray(hardConfig.nom,sizeof(hardConfig.nom));
                             //toLowerCase();
-                            upCfg=2;
+                            upCfg|=CFG_EEPROM;
                             }
         if (key=="crtext")   if (validString(value,1,80)) {
                                             val=value;
                                             val.toCharArray(configSys.msgMinuteur,sizeof(configSys.msgMinuteur));
-                                            upCfg=1;
+                                            upCfg|=CFG_JSON;
                                             }
         if (key=="altext")   if (validString(value,1,80)) {
                                             val=value;
                                             val.toCharArray(configSys.msgAlarme,sizeof(configSys.msgAlarme));
-                                            upCfg=1;
+                                            upCfg|=CFG_JSON;
                                             }
-        if (key=="horon") { optionsSplit(configSys.horon,value+":",':',ARRAY_LEN(configSys.horon));upCfg=1;}
-        if (key=="horoff") { optionsSplit(configSys.horoff,value+":",':',ARRAY_LEN(configSys.horoff));upCfg=1;}
-        if (key=="hoo") if (optionsBool(&configSys.hoo,value)) upCfg=1;
-        if (key=="crtime") {optionsNum(&configSys.CrTime,value,1,120);upCfg=1;}
+        if (key=="horon") { optionsSplit(configSys.horon,value+":",':',ARRAY_LEN(configSys.horon));upCfg|=CFG_JSON;}
+        if (key=="horoff") { optionsSplit(configSys.horoff,value+":",':',ARRAY_LEN(configSys.horoff));upCfg|=CFG_JSON;}
+        if (key=="hoo") if (optionsBool(&configSys.hoo,value)) upCfg|=CFG_JSON;
+        if (key=="crtime") {optionsNum(&configSys.CrTime,value,1,120);upCfg|=CFG_JSON;}
         if (key=="checktime") {checkntp=true;rep="mise a jour horloge";displayNotif("upTime",zoneTime,2);}
         if (key=="checknet") {testnet();rep=String(netOK);}
         if (key=="mqttconfig") {
@@ -748,65 +746,48 @@ String setConfig(String key,String value) {
           else { haDemande(HA_NETTOYAGE); rep="MQTT -> OK"; }
         }
 
-        if (key=="wifireset" && value=="true") {rep="Reset WIFI - reboot";upCfg=9;}
-        if (key=="allreset" && value=="true") {rep="Reset usine - reboot -";readEConfig(true);upCfg=9;}
-        if (key=="reboot" && value=="true") {rep="reboot en cours";upCfg=8;}
-        if (key=="setupreset" && value=="true") {readEConfig(true);rep="Reset configuration setup";upCfg=8;}
+        if (key=="wifireset" && value=="true") {rep="Reset WIFI - reboot";upCfg|=CFG_RESET;}
+        if (key=="allreset" && value=="true") {rep="Reset usine - reboot -";readEConfig(true);upCfg|=CFG_RESET;}
+        if (key=="reboot" && value=="true") {rep="reboot en cours";upCfg|=CFG_REBOOT;}
+        if (key=="setupreset" && value=="true") {readEConfig(true);rep="Reset configuration setup";upCfg|=CFG_REBOOT;}
         if (key=="purge" && value=="true") {LittleFS.remove(fileHist);histoDirty=false;rep=loadHisto(fileHist,histNotif);}
 
-  if (memupcfg)  upCfg=10;
         return rep;
 }
 
 // enregistre les modifications de config ( upCfg ) - commun HTTP et MQTT
+// les réglages systeme ( config.json ) et materiel ( EEPROM ) peuvent etre modifiés dans la meme demande
 // reboot / rst : redemarrage ( et reset wifi ) a faire par l'appelant
 String commitConfig(bool &reboot, bool &rst) {
-  DBG("valeur switch upCfg: "+String(upCfg));
-    int mem=upCfg;
-    if (mem==10) { mem=1;reboot=true;}
-    bool verif=true;
-    String rep="Aucune modification";
-
-  switch (mem) {
-    case 1 : {
-        rep=createJson(configSys);
-        saveConfigSys(fileconfig,rep);
-        configDirty=false;   // deja a jour
-        rep="OK - Modification config System ";
-        if (reboot) rep+=" - REBOOT -";
-        break;
-      }
-    case 2 :{
-      //  rep=createJson(configSys);
-      //  saveConfigSys(fileconfig,rep);
-        if (configSys.DEBUG) debugEeprom(false);
-        hardConfig.setup=true;
-        applyHardwareOptions();   // options non installées toujours a "absent"
-        if (hardConfig.XL && hardConfig.zoneTime*2 > hardConfig.maxDisplay) verif=false;
-        if (!hardConfig.XL && hardConfig.zoneTime > hardConfig.maxDisplay) verif=false;
-        if (verif) {
-        writeEEPROM();
-        if (configSys.DEBUG) debugEeprom();
-        rep="OK - > Modification System -- Le Notifheure REBOOT -";
-        reboot=true;
-      } else  {
-        reboot=false;
-        rep="Erreur , les valeurs ne semblent pas coherentes";
-      }
-        break;
-        }
-    case 8 : {
-        reboot=true;
-        rep="OK - Le Notifheure REBOOT -";
-        break;
-      }
-    case 9 : {
-        reboot=true;
-        rst=true;
-        break;
-      }
-  }
+  DBG("valeur upCfg: "+String(upCfg));
+  byte mem=upCfg;
+  String rep="Aucune modification";
   upCfg=0;
+  if (mem & CFG_EEPROM) {
+    if (hardConfig.zoneTime*(hardConfig.XL ? 2 : 1) > hardConfig.maxDisplay) {
+      // rien n'est enregistré pour le materiel : retour aux valeurs precedentes
+      readEConfig();
+      applyHardwareOptions();
+      mem&=~(CFG_EEPROM|CFG_REBOOT);
+      rep="Erreur , les valeurs ne semblent pas coherentes";
+      if (mem & CFG_JSON) { saveConfigSys(fileconfig,createJson(configSys)); configDirty=false; }
+      return rep;
+    }
+    if (configSys.DEBUG) debugEeprom(false);
+    hardConfig.setup=true;
+    applyHardwareOptions();   // options non installées toujours a "absent"
+    writeEEPROM();
+    if (configSys.DEBUG) debugEeprom();
+  }
+  if (mem & CFG_JSON) {
+    saveConfigSys(fileconfig,createJson(configSys));
+    configDirty=false;   // deja a jour
+  }
+  if (mem & (CFG_EEPROM|CFG_REBOOT|CFG_RESET)) reboot=true;
+  if (mem & CFG_RESET) { rst=true; rep="OK - Reset WIFI - REBOOT -"; }
+  else if (mem & CFG_EEPROM) rep="OK - > Modification System -- Le Notifheure REBOOT -";
+  else if (mem & CFG_JSON) { rep="OK - Modification config System "; if (reboot) rep+=" - REBOOT -"; }
+  else if (mem & CFG_REBOOT) rep="OK - Le Notifheure REBOOT -";
   return rep;
 }
 
