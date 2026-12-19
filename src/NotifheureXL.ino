@@ -1182,6 +1182,7 @@ String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false) {
   docConfig["MASQUE"] = WiFi.subnetMask().toString();
   //options
   docConfig["PHOTOCELL"] = _photocell;
+  docConfig["LUMVAL"] = OPT_PHOTOCELL ? platformAnalogRead(PINAUTO_LUM) : -1;   // valeur brute 0-1023 ( diagnostic )
   docConfig["TYPEAUDIO"] = hardConfig.typeAudio;
   docConfig["VOLUME"] = config.volumeAudio;
   docConfig["MP3START"]=config.MP3Start;
@@ -3618,7 +3619,8 @@ server.onNotFound([]() {
    // test photocell ( uniquement si option installée )
    _photocell = OPT_PHOTOCELL ? isPhotocell() : false;
    if (configSys.DEBUG) Serial.println("presence photocell : "+String(_photocell));
-   if  (!_photocell) configSys.LUM=false;
+   // pas de photocellule detectée : LUM n'est pas modifié ( lumAuto utilise alors l'intensité fixe ) ,
+   // elle peut encore etre detectée plus tard si le demarrage a eu lieu dans le noir ( voir loop )
    //***************** Etape 2  *******
    //  TIME
      infoSetup(3," 2");
@@ -3854,6 +3856,20 @@ void loop() {
     {
       lastTime = millis();
       flasher = !flasher;
+      // photocellule non detectée au demarrage ( piece dans le noir ? ) : nouvel essai toutes les 30 s
+      if (OPT_PHOTOCELL && !_photocell) {
+        static uint8_t photoTick=0;
+        if (++photoTick>=30) {
+          photoTick=0;
+          int v=0;
+          for (int i=0;i<3;i++) v+=platformAnalogRead(PINAUTO_LUM);
+          if (v/3 > 12) {
+            _photocell=true;
+            bootLog("PHOTOCELLULE detectee ( valeur "+String(v/3)+" )");
+            if (configSys.HA && MQTTclient.connected()) MQTTconfig();   // ajoute l'interrupteur lum dans Home Assistant
+          }
+        }
+      }
       if (minuteur>0 && !CRStop) {
               minuteur--;
               if (minuteur>=0 && minuteur<5) CR=true;
