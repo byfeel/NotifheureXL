@@ -239,7 +239,12 @@ Ensuite :
 - le bouton **Se déconnecter**, en bas des réglages, fait oublier le mot de passe à l'onglet du navigateur ;
 - pour une mise à jour par WiFi, ajoutez l'option `-a` : `python espota.py -i 192.168.1.50 -p 8266 -a MOTDEPASSE -r -f ...` ;
 - les notifications et les options d'affichage envoyées par votre box domotique fonctionnent toujours **sans** mot de passe ;
+- MQTT et Home Assistant ne sont pas concernés : rien à changer de ce côté ;
 - si votre box domotique appelle `/Config`, ajoutez-lui ces identifiants.
+
+Pour changer ou supprimer le mot de passe, revenez dans *Sécurité*. Le Notifheure redémarre à chaque fois.
+
+« Se déconnecter » n'agit pas sur la page `/Upload` : le navigateur garde en général ce mot de passe jusqu'à sa fermeture.
 
 Le mot de passe est gardé lors des mises à jour. Il n'est pas chiffré sur le réseau (HTTP) : n'utilisez pas un mot de passe qui sert ailleurs, et n'ouvrez pas le Notifheure sur Internet.
 
@@ -247,7 +252,7 @@ Le mot de passe est gardé lors des mises à jour. Il n'est pas chiffré sur le 
 - ESP8266 : `python -m esptool --port COM3 erase_region 0x3FB000 0x1000`
 - ESP32 : `python -m esptool --chip esp32 --port COM3 erase_region 0x9000 0x5000` (efface aussi le WiFi)
 
-Le nom, les zones et le type de matrice seront à ressaisir dans **Réglages** (⚙️), onglet **Matériel**.
+Le nom, les zones, le type de matrice et le câblage de l'afficheur seront à ressaisir dans **Réglages** (⚙️), onglet **Matériel**.
 
 ---
 
@@ -255,7 +260,10 @@ Le nom, les zones et le type de matrice seront à ressaisir dans **Réglages** (
 
 À partir de la version 2.0.0, l'interface peut être mise à jour **sans effacer la configuration** et sans redémarrage :
 1. ouvrez `http://192.168.1.50/Upload` ;
-2. envoyez le fichier `index.html.gz` (dossier `data/` du dépôt), sans le décompresser.
+2. envoyez le fichier `index.html.gz` (dossier `data/` du dépôt), sans le décompresser ;
+3. rafraîchissez la page du Notifheure.
+
+Si un mot de passe est défini, le navigateur le demande (utilisateur `admin`).
 
 ---
 
@@ -279,6 +287,13 @@ Le nom, les zones et le type de matrice seront à ressaisir dans **Réglages** (
 
 **L'afficheur est trop sombre avec la luminosité automatique**
 - Quand la pièce est bien éclairée, allez dans **Réglages** (⚙️), onglet **Paramétrage**, puis *Luminosité automatique*. Cliquez sur **Utiliser la lumière actuelle**, puis enregistrez.
+
+**L'afficheur est trop lumineux avec la luminosité automatique**
+- La version 2.0.0 éclaire davantage qu'avant à lumière égale. Au même endroit, baissez l'*Intensité en pleine lumière*, puis enregistrez.
+
+**Le capteur de température ou la photocellule est indiqué « Absent »**
+- Le Notifheure ne l'a pas détecté. C'est normal si vous n'en avez pas installé.
+- S'il est installé, vérifiez son branchement, puis redémarrez le Notifheure.
 
 **La page `/Upload` refuse le fichier**
 - Le fichier doit s'appeler `config.json` (extension `.json`), et non `config.json.txt`.

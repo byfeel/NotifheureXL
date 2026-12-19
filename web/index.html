@@ -269,8 +269,8 @@ update(){
   if(!S.OPT_HOME)$("cHome").style.display="none";
   $("temp").textContent=S.DHT?(+S.TEMP).toFixed(1)+" °C":"--";
   $("hum").textContent=S.DHT?(S.HUM?"Humidité "+Math.round(S.HUM)+" %":"")+(S.HI?" · ressenti "+(+S.HI).toFixed(1)+" °C":""):"Aucune mesure";
-  $("model").textContent=S.DHTMODEL||"-";
-  $("hstat").innerHTML=dot(S.DHTSTATUS==="OK"?"ok":"er",esc(S.DHTSTATUS||"-"));
+  $("model").textContent=S.DHT?S.DHTMODEL||"-":"Absent"; // sans capteur le firmware donne quand meme un modele
+  $("hstat").innerHTML=!S.DHT?dot("","Non détecté"):dot(S.DHTSTATUS==="OK"?"ok":"er",esc(S.DHTSTATUS||"-"));
   const r=parseInt(S.RSSI)||-100,n=r>=-60?4:r>=-67?3:r>=-75?2:r>=-85?1:0;
   let b='<span class="bars">';for(let i=1;i<=4;i++)b+='<i class="'+(i<=n?"on":"")+'" style="height:'+(i*25)+'%"></i>';
   $("wifi").innerHTML=b+"</span>"+esc(S.SSID)+' <span class="mu">'+r+" dBm"+(n<2?" · signal faible":"")+"</span>";
@@ -589,8 +589,8 @@ P["setup"]={nav:"Matériel",html:()=>{
     ${F.sel("typeaudio","Sortie son"+(S.OPT_AUDIO?"":" · non compilée"),TYPEAUDIO,S.TYPEAUDIO,S.OPT_AUDIO?"":" disabled")}
     ${F.sw("btn1","Bouton 1"+(S.OPT_BOUTONS?"":" · non compilé"),S.BTN1,S.OPT_BOUTONS?"":" disabled")}
     ${F.sw("btn2","Bouton 2"+(S.OPT_BOUTONS?"":" · non compilé"),S.BTN2,S.OPT_BOUTONS?"":" disabled")}
-    <div class="row" style="margin-top:6px"><span>Capteur température</span><span>${!S.OPT_HOME?dot("","Non compilé"):S.DHT?dot("ok",esc(S.DHTMODEL)):dot("er","Non détecté")}</span></div>
-    <div class="row"><span>Photocellule</span><span>${!S.OPT_PHOTOCELL?dot("","Non compilée"):S.PHOTOCELL?dot("ok","Détectée"):dot("er","Non détectée")}</span></div>
+    <div class="row" style="margin-top:6px"><span>Capteur température</span><span>${!S.OPT_HOME?dot("","Non compilé"):S.DHT?dot("ok",esc(S.DHTMODEL)):dot("","Absent")}</span></div>
+    <div class="row"><span>Photocellule</span><span>${!S.OPT_PHOTOCELL?dot("","Non compilée"):S.PHOTOCELL?dot("ok","Détectée"):dot("","Absente")}</span></div>
     <p class="hint">Les options non compilées s'activent dans include/pins.h.</p></section>
   <section class="c wide"><p class="mu">L'enregistrement redémarre le Notifheure.</p><div class="btns full"><button>Enregistrer et redémarrer</button></div></section></form>`},
 init(){
