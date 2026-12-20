@@ -364,8 +364,12 @@ void checkTime() {
   startNTP();   // relance une requete SNTP immediate
 }
 
+// test acces internet : GET simple , sans les donnees de la box ( ne pas passer par sendURL )
+// adresse prevue pour ce test : repond 204 sans contenu ( un portail captif repond autre chose )
 void testnet() {
-  netcode=sendURL("http://byfeel.info/testxl/");
-  if (netcode == 301 ) netOK=true;
-  else netOK=false;
+  http.begin(htclient,"http://connectivitycheck.gstatic.com/generate_204");
+  http.setTimeout(2000);
+  netcode=http.GET();
+  http.end();
+  netOK=(netcode==204);
 }
