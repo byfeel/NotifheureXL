@@ -328,7 +328,7 @@ Si un mot de passe est défini, il est demandé (utilisateur `admin`).
 
 ## Changer la langue de l'interface
 
-L'interface s'affiche en français, en anglais ou en allemand, selon la langue du navigateur. Les autres langues affichent l'anglais. Pour choisir vous-même, cliquez sur le **drapeau** à côté de la roue crantée ⚙️ : le choix est gardé dans le navigateur utilisé.
+L'interface s'affiche en français, en anglais, en allemand ou en espagnol, selon la langue du navigateur. Les autres langues affichent l'anglais. Pour choisir vous-même, cliquez sur le **drapeau** à côté de la roue crantée ⚙️ : le choix est gardé dans le navigateur utilisé.
 
 Les textes affichés sur les matrices ne changent pas. Pour ajouter une langue : [web/langues/LISEZMOI.md](../web/langues/LISEZMOI.md).
 
