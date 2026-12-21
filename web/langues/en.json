@@ -387,6 +387,8 @@
     "Appui long": "Long press",
     "{0} clics": "{0} clicks",
     "Dernier : {0} à {1}": "Last: {0} at {1}",
+    "plus grand bloc {0} Ko": "largest block {0} KB",
+    "fragmentation {0} %": "fragmentation {0} %",
     "Triple clic": "Triple click",
     "Matériel": "Hardware",
     "Actuel ( CS sur D8 )": "Current ( CS on D8 )",
