@@ -11,6 +11,8 @@
 
 **Cartes compatibles ( ESP8266 , ESP32 ) et branchements : [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md#cartes-compatibles-et-branchements)**
 
+**Schémas de câblage des accessoires : [docs/CABLAGE.md](docs/CABLAGE.md)**
+
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
 
 ******************************

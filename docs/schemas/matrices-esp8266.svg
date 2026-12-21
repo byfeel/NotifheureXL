@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="358" viewBox="0 0 900 358" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="900" height="358" fill="#ffffff"/>
+<text x="30" y="32" font-size="17" text-anchor="start" fill="#1d2330" font-weight="600">Matrices MAX7219 — Wemos D1 mini ( ESP8266 )</text>
+<rect x="30" y="74" width="220" height="264" rx="10" fill="#1f2a44"/>
+<text x="140" y="98" font-size="14" text-anchor="middle" fill="#ffffff" font-weight="600">Wemos D1 mini</text>
+<rect x="600" y="74" width="190" height="264" rx="10" fill="#eef1f6" stroke="#c9cfdb"/>
+<text x="725" y="98" font-size="14" text-anchor="middle" fill="#1d2330" font-weight="600">Matrices MAX7219</text>
+<text x="725" y="116" font-size="12" text-anchor="middle" fill="#1d2330">( modules 4 en 1 )</text>
+<line x1="250" y1="114" x2="600" y2="114" stroke="#d64545" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="114" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="119" font-size="13" text-anchor="end" fill="#ffffff">5V</text>
+<circle cx="600" cy="114" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="119" font-size="13" text-anchor="start" fill="#1d2330">VCC</text>
+<line x1="250" y1="160" x2="600" y2="160" stroke="#3a3f4b" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="160" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="165" font-size="13" text-anchor="end" fill="#ffffff">G · GND</text>
+<circle cx="600" cy="160" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="165" font-size="13" text-anchor="start" fill="#1d2330">GND</text>
+<line x1="250" y1="206" x2="600" y2="206" stroke="#1e6fd9" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="206" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="211" font-size="13" text-anchor="end" fill="#ffffff">D7 · GPIO 13</text>
+<circle cx="600" cy="206" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="211" font-size="13" text-anchor="start" fill="#1d2330">DIN</text>
+<line x1="250" y1="252" x2="600" y2="252" stroke="#1a9b55" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="252" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="257" font-size="13" text-anchor="end" fill="#ffffff">D8 · GPIO 15</text>
+<circle cx="600" cy="252" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="257" font-size="13" text-anchor="start" fill="#1d2330">CS</text>
+<line x1="250" y1="298" x2="600" y2="298" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="298" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="303" font-size="13" text-anchor="end" fill="#ffffff">D5 · GPIO 14</text>
+<circle cx="600" cy="298" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="303" font-size="13" text-anchor="start" fill="#1d2330">CLK</text>
+</svg>

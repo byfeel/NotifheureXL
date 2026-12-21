@@ -214,6 +214,7 @@ Le nom du module est gravé sur son capot métallique. La page **Infos** du Noti
 - **Ancien Notifheure** (fabriqué avant la version 1) : CS et RX du DFPlayer sont inversés (CS sur D6, RX sur D8). Dans **Réglages** > **Matériel** > *Câblage de l'afficheur*, choisissez *Ancien Notifheure avant la V1*.
 - **ESP8266** : n'appuyez pas sur les boutons pendant le démarrage. D3 et D4 décident du mode de démarrage, et la carte ne démarrerait pas normalement.
 - Pour changer une broche ou retirer une option du programme, voir `include/pins.h`, puis recompilez.
+- **Schémas de câblage de chaque accessoire**, pour ESP8266 et ESP32 : [docs/CABLAGE.md](CABLAGE.md).
 
 ---
 
