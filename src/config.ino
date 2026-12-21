@@ -313,6 +313,9 @@ void loadConfigSys(const char *fileconfig, sConfigSys  &config) {
 
 // forWeb : version envoyée par /getInfo ( mot de passe MQTT masqué )
 String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
+  // memoire mesurée avant de reserver le document JSON ( environ 7 Ko sur ESP8266 )
+  uint32_t heapLibre=ESP.getFreeHeap(),heapBloc=platformMaxFreeBlock();
+  uint8_t heapFrag=platformHeapFrag();
   String json;
 
   //const size_t capacityConfig = 2*JSON_ARRAY_SIZE(3) + JSON_OBJECT_SIZE(41) + 1500;
@@ -364,7 +367,13 @@ String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
   docConfig["VERSION"]=_VERSION;
   docConfig["ESP"]=espType;
   docConfig["PLATFORM"]=platformChipInfo();
-  docConfig["HEAP"]=ESP.getFreeHeap();
+  docConfig["HEAP"]=heapLibre;
+  if (forWeb) {
+    docConfig["HEAPMAX"]=heapBloc;    // plus grand bloc libre
+#if defined(ESP8266)
+    docConfig["HEAPFRAG"]=heapFrag;   // fragmentation en % ( ESP8266 seulement )
+#endif
+  }
   docConfig["MAC"]=WiFi.macAddress();
   docConfig["RSSI"] = String(WiFi.RSSI())+" dBm";
   docConfig["SSID"] = WiFi.SSID();

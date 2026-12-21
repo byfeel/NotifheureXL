@@ -51,7 +51,11 @@ switch (hardConfig.typeAudio) {
           //  String song= "AdamsFami:d=4,o=6,b=127:8c,f,8a,f,8c,b5,2g,8f,e,8g,e,8e5,a5,2f,8c,f,8a,f,8c,b5,2g,8f,e,8c,d,8e,1f,8c,8d,8e,8f,1p,8d,8e,8f_,8g,1p,8d,8e,8f_,8g,p,8d,8e,8f_,8g,p,c,8e,1f";
                 notifAudio.state=true;
 
-                rtttl::begin(AUDIOPINTX, buzMusic[constrain(notifAudio.fx,0,(int)NB_MUSIC)]);
+                // melodie copiée de la flash vers la RAM : la bibliotheque la lit pendant toute la lecture
+                static char rtttlBuf[RTTTL_BUF];
+                strncpy_P(rtttlBuf, buzMusic[constrain(notifAudio.fx,0,(int)NB_MUSIC)], sizeof(rtttlBuf)-1);
+                rtttlBuf[sizeof(rtttlBuf)-1]=0;
+                rtttl::begin(AUDIOPINTX, rtttlBuf);
             //    rtttl::begin(AUDIOPINTX, song);
                 rtttl::play();
              }
