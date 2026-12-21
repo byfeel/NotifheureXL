@@ -1,5 +1,7 @@
 # Notifheure XL
 
+🇫🇷 Français · [🇬🇧 English](README.en.md)
+
 [![Version en cours](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbyfeel%2FNotifheureXL%2Fmaster%2Fsrc%2FNotifheureXL.ino&search=%23define%20_VERSION%20%22(%5B%5E%22%5D%2B)%22&replace=%241&label=version%20en%20cours&color=blue)](https://github.com/byfeel/NotifheureXL/tree/master)
 [![Version validée](https://img.shields.io/github/v/release/byfeel/NotifheureXL?label=version%20valid%C3%A9e&color=brightgreen)](https://github.com/byfeel/NotifheureXL/releases/latest)
 
@@ -14,6 +16,19 @@
 **Schémas de câblage des accessoires : [docs/CABLAGE.md](docs/CABLAGE.md)**
 
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
+
+******************************
+En cours ( branche maj-bibliotheques )
+******************************
+* Interface : espagnol ajouté
+* Page Infos : dernier clic de chaque bouton , mémoire ( plus grand bloc , fragmentation ) , valeurs mises à jour toutes les 10 s
+* Sortie visuelle : relais actif à l'état bas ; sortie son « Relais » supprimée ( elle n'a jamais fonctionné )
+* Correction : boutons sur ESP32 ( résistance interne non activée )
+* Correction : mise à jour OTA de l'ESP32 qui échouait souvent vers 60-70 %
+* Mémoire : 4 Ko de RAM libérés sur ESP8266 ( mélodies du buzzer en flash )
+* Test Internet sur une adresse dédiée ( plus sur byfeel.info )
+* Bibliothèques à jour , NTPClient et EspSoftwareSerial retirées du dossier lib
+* Documentation : cartes compatibles et schémas de câblage des accessoires
 
 ******************************
 Version 2.1.0
