@@ -24,10 +24,19 @@ echo "== NotifheureXL $VER"
 # l'interface web : web/ + web/langues/ -> data/
 python3 tools/build_web.py
 
+# compilation : journal dans release/<version>/build.log , sa fin est affichée en cas d'erreur
+LOG="$OUT/build.log"
+: > "$LOG"
 for ENV in d1_mini esp32dev; do
-  "$PIO" run -e "$ENV" >/dev/null
-  "$PIO" run -e "$ENV" -t buildfs >/dev/null
+  for CIBLE in "" buildfs; do
+    if ! "$PIO" run -e "$ENV" ${CIBLE:+-t $CIBLE} >>"$LOG" 2>&1; then
+      echo "ERREUR de compilation ( $ENV ${CIBLE:-firmware} ) - fin du journal :"
+      tail -n 40 "$LOG"
+      exit 1
+    fi
+  done
 done
+rm -f "$LOG"
 
 B8=.pio/build/d1_mini
 cp "$B8/firmware.bin" "$OUT/notifheureXL-$VER-esp8266-firmware.bin"
