@@ -102,6 +102,9 @@ if (hardConfig.matMark != MAT_MARK || hardConfig.matType > MD_MAX72XX::DR1CR1RR1
   hardConfig.matMark=MAT_MARK;
   writeOK=true;
 }
+// sortie son "relais" ( 3 ) jamais gérée : supprimée , valeurs hors limites remises a 0
+if (hardConfig.typeAudio < 0 || hardConfig.typeAudio > 2) { hardConfig.typeAudio=0; writeOK=true; }
+if (hardConfig.typeLED < 0 || hardConfig.typeLED > 4) { hardConfig.typeLED=0; writeOK=true; }
 /*
 if (hardConfig.EPvers<2) {
   writeOK=true;
@@ -313,6 +316,9 @@ void loadConfigSys(const char *fileconfig, sConfigSys  &config) {
 
 // forWeb : version envoyée par /getInfo ( mot de passe MQTT masqué )
 String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
+  // memoire mesurée avant de reserver le document JSON ( environ 7 Ko sur ESP8266 )
+  uint32_t heapLibre=ESP.getFreeHeap(),heapBloc=platformMaxFreeBlock();
+  uint8_t heapFrag=platformHeapFrag();
   String json;
 
   //const size_t capacityConfig = 2*JSON_ARRAY_SIZE(3) + JSON_OBJECT_SIZE(41) + 1500;
@@ -364,7 +370,13 @@ String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
   docConfig["VERSION"]=_VERSION;
   docConfig["ESP"]=espType;
   docConfig["PLATFORM"]=platformChipInfo();
-  docConfig["HEAP"]=ESP.getFreeHeap();
+  docConfig["HEAP"]=heapLibre;
+  if (forWeb) {
+    docConfig["HEAPMAX"]=heapBloc;    // plus grand bloc libre
+#if defined(ESP8266)
+    docConfig["HEAPFRAG"]=heapFrag;   // fragmentation en % ( ESP8266 seulement )
+#endif
+  }
   docConfig["MAC"]=WiFi.macAddress();
   docConfig["RSSI"] = String(WiFi.RSSI())+" dBm";
   docConfig["SSID"] = WiFi.SSID();
@@ -481,6 +493,15 @@ String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
   docConfig["NETCODE"]=netcode;
   docConfig["NETOK"]=netOK;
   docConfig["NTPOK"]=ntpOK;
+  // dernier clic des boutons : [ nombre de clics ( negatif = appui long ) , heure ( 0 = aucun ) ]
+  if (forWeb) {
+    JsonArray btnLast = docConfig.createNestedArray("BTNLAST");
+    for (int i=0;i<2;i++) {
+      JsonArray b = btnLast.createNestedArray();
+      b.add(btnLastClic[i]);
+      b.add((uint32_t)btnLastAt[i]);
+    }
+  }
   docConfig["TYPEMATRICE"]=String(hardConfig.matType);
   docConfig["CABLAGE"]=hardConfig.cablage;
   docConfig["SECURE"]=hardConfig.adminPass[0]!=0;   // mot de passe defini ( jamais sa valeur )
@@ -684,7 +705,7 @@ String setConfig(String key,String value) {
         if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg|=CFG_EEPROM;
         if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg|=CFG_EEPROM;
         if (key=="clic") {optionsSplit(configSys.clic,value,',',ARRAY_LEN(configSys.clic));upCfg|=CFG_JSON;}
-        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 3 : 0));upCfg|=CFG_EEPROM;}
+        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 4 : 0));upCfg|=CFG_EEPROM;}
         if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg|=CFG_JSON;}
         if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg|=CFG_JSON;}
         if (key=="color") {optionsNum(&configSys.fxcolor,value,0,7);upCfg|=CFG_JSON;}
@@ -697,7 +718,7 @@ String setConfig(String key,String value) {
         if (key=="lummax") {optionsNum(&configSys.lumMax,value,0,15);upCfg|=CFG_JSON;}
         if (key=="lumref") {optionsNum(&configSys.lumRef,value,20,1023);upCfg|=CFG_JSON;}
         if (key=="cablage") {optionsNum(&hardConfig.cablage,value,0,1);upCfg|=CFG_EEPROM;}
-        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg|=CFG_EEPROM;}
+        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 2 : 0));upCfg|=CFG_EEPROM;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
           upCfg|=CFG_EEPROM;

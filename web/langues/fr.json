@@ -1,0 +1,6 @@
+{
+  "nom": "Français",
+  "locale": "fr-FR",
+  "drapeau": "<svg viewBox='0 0 3 2' preserveAspectRatio='none'><path fill='#0055A4' d='M0 0h1v2H0z'/><path fill='#fff' d='M1 0h1v2H1z'/><path fill='#EF4135' d='M2 0h1v2H2z'/></svg>",
+  "textes": {}
+}

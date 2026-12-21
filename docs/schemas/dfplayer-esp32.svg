@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="312" viewBox="0 0 1050 312" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="1050" height="312" fill="#ffffff"/>
+<text x="30" y="32" font-size="17" text-anchor="start" fill="#1d2330" font-weight="600">Lecteur MP3 DFPlayer Mini — ESP32 DevKit ( ESP32 WROOM-32 )</text>
+<rect x="30" y="74" width="220" height="218" rx="10" fill="#1f2a44"/>
+<text x="140" y="98" font-size="14" text-anchor="middle" fill="#ffffff" font-weight="600">ESP32 DevKit</text>
+<rect x="600" y="74" width="190" height="218" rx="10" fill="#eef1f6" stroke="#c9cfdb"/>
+<text x="725" y="98" font-size="14" text-anchor="middle" fill="#1d2330" font-weight="600">DFPlayer Mini</text>
+<line x1="250" y1="114" x2="600" y2="114" stroke="#d64545" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="114" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="119" font-size="13" text-anchor="end" fill="#ffffff">5V / VIN</text>
+<circle cx="600" cy="114" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="119" font-size="13" text-anchor="start" fill="#1d2330">VCC</text>
+<line x1="250" y1="160" x2="600" y2="160" stroke="#3a3f4b" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="160" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="165" font-size="13" text-anchor="end" fill="#ffffff">GND</text>
+<circle cx="600" cy="160" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="165" font-size="13" text-anchor="start" fill="#1d2330">GND</text>
+<line x1="250" y1="206" x2="600" y2="206" stroke="#1e6fd9" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="206" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="211" font-size="13" text-anchor="end" fill="#ffffff">GPIO 16</text>
+<circle cx="600" cy="206" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="211" font-size="13" text-anchor="start" fill="#1d2330">TX</text>
+<line x1="250" y1="252" x2="600" y2="252" stroke="#1a9b55" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="252" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="257" font-size="13" text-anchor="end" fill="#ffffff">GPIO 17</text>
+<circle cx="600" cy="252" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="257" font-size="13" text-anchor="start" fill="#1d2330">RX</text>
+<rect x="382" y="245" width="36" height="14" rx="2" fill="#fff" stroke="#1d2330" stroke-width="1.6"/><text x="400" y="240" font-size="12" text-anchor="middle" fill="#1d2330">1 kΩ</text>
+<text x="778" y="174" font-size="13" text-anchor="end" fill="#1d2330">SPK1</text>
+<circle cx="790" cy="169" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<line x1="790" y1="169" x2="860" y2="169" stroke="#3a3f4b" stroke-width="3"/>
+<text x="778" y="202" font-size="13" text-anchor="end" fill="#1d2330">SPK2</text>
+<circle cx="790" cy="197" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<line x1="790" y1="197" x2="860" y2="197" stroke="#3a3f4b" stroke-width="3"/>
+<rect x="860" y="161" width="16" height="44" fill="#fff" stroke="#1d2330" stroke-width="2"/>
+<path d="M876 161 L900 143 L900 223 L876 205 Z" fill="#fff" stroke="#1d2330" stroke-width="2"/>
+<text x="880" y="245" font-size="12" text-anchor="middle" fill="#1d2330">haut-parleur 3 W max</text>
+</svg>

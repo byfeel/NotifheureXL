@@ -1,13 +1,36 @@
 # Notifheure XL
 
+🇫🇷 Français · [🇬🇧 English](README.en.md)
+
 [![Version en cours](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbyfeel%2FNotifheureXL%2Fmaster%2Fsrc%2FNotifheureXL.ino&search=%23define%20_VERSION%20%22(%5B%5E%22%5D%2B)%22&replace=%241&label=version%20en%20cours&color=blue)](https://github.com/byfeel/NotifheureXL/tree/master)
 [![Version validée](https://img.shields.io/github/v/release/byfeel/NotifheureXL?label=version%20valid%C3%A9e&color=brightgreen)](https://github.com/byfeel/NotifheureXL/releases/latest)
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-**Mise à jour vers la 2.0.3 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.1.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
+
+**Cartes compatibles ( ESP8266 , ESP32 ) et branchements : [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md#cartes-compatibles-et-branchements)**
+
+**Schémas de câblage des accessoires : [docs/CABLAGE.md](docs/CABLAGE.md)**
+
+**Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
+
+******************************
+Version 2.1.0
+******************************
+* Interface 3.2.0 multilingue : français , anglais , allemand , espagnol , selon la langue du navigateur ou au choix par le drapeau
+* Dossier web/langues : un fichier par langue , avec un modèle pour en ajouter
+* Réglages : nouvel onglet Téléchargement ( mise à jour de l'interface , import de la configuration )
+* Page Infos : dernier clic de chaque bouton , mémoire ( plus grand bloc , fragmentation ) , valeurs mises à jour toutes les 10 s
+* Sortie visuelle : relais actif à l'état bas ; sortie son « Relais » supprimée ( elle n'a jamais fonctionné )
+* Correction : boutons sur ESP32 ( résistance interne non activée )
+* Correction : mise à jour OTA de l'ESP32 qui échouait souvent vers 60-70 %
+* Mémoire : 4 Ko de RAM libérés sur ESP8266 ( mélodies du buzzer en flash )
+* Test Internet sur une adresse dédiée ( plus sur byfeel.info )
+* Bibliothèques à jour , NTPClient et EspSoftwareSerial retirées du dossier lib
+* Documentation : cartes compatibles et schémas de câblage des accessoires
 
 ******************************
 Version 2.0.3

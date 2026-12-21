@@ -134,6 +134,25 @@ inline String platformWifiReasons() {
   return r.length()?r:String("aucun");
 }
 
+// memoire : plus grand bloc libre ( octets ) et fragmentation ( % )
+// une page web ou un message MQTT a besoin d'un bloc d'un seul tenant
+inline uint32_t platformMaxFreeBlock() {
+#if defined(ESP8266)
+  return ESP.getMaxFreeBlockSize();
+#else
+  return ESP.getMaxAllocHeap();
+#endif
+}
+// ESP8266 seulement : sur ESP32 la memoire est en plusieurs zones separées ,
+// le plus grand bloc est donc toujours bien plus petit que le total ( pas de sens )
+inline uint8_t platformHeapFrag() {
+#if defined(ESP8266)
+  return ESP.getHeapFragmentation();
+#else
+  return 0;
+#endif
+}
+
 // raison du dernier redemarrage ( journal de demarrage )
 inline String platformResetReason() {
 #if defined(ESP8266)

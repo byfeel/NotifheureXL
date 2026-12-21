@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="266" viewBox="0 0 900 266" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<rect width="900" height="266" fill="#ffffff"/>
+<text x="30" y="32" font-size="17" text-anchor="start" fill="#1d2330" font-weight="600">Anneau ou ruban Neopixel — Wemos D1 mini ( ESP8266 )</text>
+<rect x="30" y="74" width="220" height="172" rx="10" fill="#1f2a44"/>
+<text x="140" y="98" font-size="14" text-anchor="middle" fill="#ffffff" font-weight="600">Wemos D1 mini</text>
+<rect x="600" y="74" width="190" height="172" rx="10" fill="#eef1f6" stroke="#c9cfdb"/>
+<text x="725" y="98" font-size="14" text-anchor="middle" fill="#1d2330" font-weight="600">Anneau / ruban</text>
+<text x="725" y="116" font-size="12" text-anchor="middle" fill="#1d2330">Neopixel ( WS2812 )</text>
+<line x1="250" y1="114" x2="600" y2="114" stroke="#d64545" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="114" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="119" font-size="13" text-anchor="end" fill="#ffffff">5V</text>
+<circle cx="600" cy="114" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="119" font-size="13" text-anchor="start" fill="#1d2330">5V</text>
+<line x1="250" y1="160" x2="600" y2="160" stroke="#3a3f4b" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="160" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="165" font-size="13" text-anchor="end" fill="#ffffff">G · GND</text>
+<circle cx="600" cy="160" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="165" font-size="13" text-anchor="start" fill="#1d2330">GND</text>
+<line x1="250" y1="206" x2="600" y2="206" stroke="#1e6fd9" stroke-width="3" stroke-linecap="round"/>
+<circle cx="250" cy="206" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="238" y="211" font-size="13" text-anchor="end" fill="#ffffff">D1 · GPIO 5</text>
+<circle cx="600" cy="206" r="5" fill="#d9b44a" stroke="#8a6d1f"/>
+<text x="612" y="211" font-size="13" text-anchor="start" fill="#1d2330">DIN ( entrée )</text>
+<rect x="382" y="199" width="36" height="14" rx="2" fill="#fff" stroke="#1d2330" stroke-width="1.6"/><text x="400" y="194" font-size="12" text-anchor="middle" fill="#1d2330">330 Ω</text>
+<line x1="520" y1="114" x2="520" y2="160" stroke="#1d2330" stroke-width="2"/>
+<circle cx="520" cy="114" r="4.5" fill="#1d2330"/><circle cx="520" cy="160" r="4.5" fill="#1d2330"/>
+<rect x="508" y="131.0" width="24" height="12" fill="#fff" stroke="none"/><line x1="508" y1="133.0" x2="532" y2="133.0" stroke="#1d2330" stroke-width="2.4"/><line x1="508" y1="141.0" x2="532" y2="141.0" stroke="#1d2330" stroke-width="2.4"/><text x="538" y="141.0" font-size="12" text-anchor="start" fill="#1d2330">1000 µF ( conseillé )</text>
+</svg>

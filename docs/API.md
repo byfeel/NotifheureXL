@@ -1,6 +1,6 @@
 # Piloter le Notifheure XL : API HTTP et MQTT
 
-Ce document liste les commandes pour envoyer une notification, changer l'affichage ou régler le Notifheure depuis une box domotique, un script ou Home Assistant. Il correspond à la version **2.0.3**.
+Ce document liste les commandes pour envoyer une notification, changer l'affichage ou régler le Notifheure depuis une box domotique, un script ou Home Assistant. Il correspond à la version **2.1.0**.
 
 Dans les exemples, remplacez `192.168.1.50` par l'adresse de votre Notifheure (page **Infos**).
 
@@ -289,8 +289,8 @@ Ces réglages **redémarrent** le Notifheure.
 | `perso`, `zp` | oui / non, liste de numéros | ordre des zones personnalisé |
 | `typematrice` | 0 à 3 | Generic, FC16, Parola, ICStation |
 | `cablage` | 0 ou 1 | ESP8266 : câblage actuel, ou ancien Notifheure avant la V1 |
-| `typeled` | 0 à 3 | aucune, LED, relais, Neopixel |
-| `typeaudio` | 0 à 3 | aucun, buzzer, lecteur MP3, relais |
+| `typeled` | 0 à 4 | aucune, LED, relais, Neopixel, relais actif à l'état bas |
+| `typeaudio` | 0 à 2 | aucun, buzzer, lecteur MP3 |
 | `btn1`, `btn2` | oui / non | boutons installés |
 
 Pour `maxdisplay`, `zonetime`, `maxzonemsg`, `xl`, `perso` et `zp`, préférez l'interface web, qui vérifie que les valeurs vont ensemble.
@@ -423,7 +423,7 @@ Quand *Requêtes vers une box domotique* est activé, le Notifheure appelle vos 
 
 `1` allumé, `2` flash, `3` respiration, `4` arc-en-ciel, `5` cycle de couleur, `6` cycle continu, `7` cycle allumé puis éteint
 
-Une LED simple accepte 1 à 3, un relais seulement 1, un anneau Neopixel tous les effets.
+Une LED simple accepte 1 à 3, un relais seulement 1 (quel que soit son type), un anneau Neopixel tous les effets.
 
 ### Effets d'affichage
 

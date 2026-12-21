@@ -1,14 +1,24 @@
-# Mettre à jour son Notifheure XL vers la version 2.0.3
+# Mettre à jour son Notifheure XL vers la version 2.1.0
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-Ce guide explique comment passer un Notifheure XL **1.1.x** (ESP8266 / Wemos D1 mini) à la version **2.0.3**, par le WiFi (OTA), **sans perdre sa configuration**, ni ses réglages MQTT et Home Assistant.
+Ce guide explique comment passer un Notifheure XL **1.1.x** (ESP8266 / Wemos D1 mini) à la version **2.1.0**, par le WiFi (OTA), **sans perdre sa configuration**, ni ses réglages MQTT et Home Assistant.
 
 Il explique aussi comment faire une **première installation par câble USB**, sur ESP8266 ou sur ESP32.
 
 Durée : environ 15 minutes. Le Notifheure est indisponible 2 à 3 minutes.
 
 ---
+
+## Ce qui change en 2.1.0
+
+- **Interface en quatre langues** : français, anglais, allemand et espagnol, selon la langue du navigateur ou au choix avec le drapeau.
+- **Nouvel onglet Téléchargement** dans les réglages : mettre à jour l'interface ou importer une configuration.
+- **Page Infos** : dernier clic de chaque bouton, état de la mémoire, et valeurs mises à jour toutes les 10 secondes.
+- **Relais actif à l'état bas** : nouveau choix pour la sortie visuelle. La sortie son « Relais », qui ne fonctionnait pas, est retirée.
+- **Corrections** : boutons sur ESP32, mises à jour par WiFi de l'ESP32 qui échouaient souvent vers 60-70 %.
+- **Plus de mémoire libre** sur ESP8266 (4 Ko).
+- **Nouveau guide de câblage**, avec un schéma par accessoire : [CABLAGE.md](CABLAGE.md).
 
 ## Ce qui change en 2.0.0
 
@@ -45,10 +55,10 @@ Fichiers à télécharger :
 
 | Fichier | Pour |
 |---|---|
-| `notifheureXL-2.0.3-esp8266-firmware.bin` | ESP8266 : le programme |
-| `notifheureXL-2.0.3-esp8266-littlefs.bin` | ESP8266 : l'interface web |
-| `notifheureXL-2.0.3-esp32-factory.bin` | ESP32 : première installation par USB (tout en un) |
-| `notifheureXL-2.0.3-esp32-firmware.bin` / `-esp32-littlefs.bin` | ESP32 : mises à jour suivantes par OTA |
+| `notifheureXL-2.1.0-esp8266-firmware.bin` | ESP8266 : le programme |
+| `notifheureXL-2.1.0-esp8266-littlefs.bin` | ESP8266 : l'interface web |
+| `notifheureXL-2.1.0-esp32-factory.bin` | ESP32 : première installation par USB (tout en un) |
+| `notifheureXL-2.1.0-esp32-firmware.bin` / `-esp32-littlefs.bin` | ESP32 : mises à jour suivantes par OTA |
 | `SHA256SUMS.txt` | pour vérifier que les fichiers ne sont pas abîmés (facultatif) |
 
 Placez `espota.py` et les fichiers `.bin` **dans un même dossier**, par exemple `Notifheure`.
@@ -97,7 +107,7 @@ Ouvrez un terminal **dans le dossier `Notifheure`** :
 Tapez (sous macOS / Linux, remplacez `python` par `python3`) :
 
 ```
-python espota.py -i 192.168.1.50 -p 8266 -r -f notifheureXL-2.0.3-esp8266-firmware.bin
+python espota.py -i 192.168.1.50 -p 8266 -r -f notifheureXL-2.1.0-esp8266-firmware.bin
 ```
 
 - Une barre de progression s'affiche et la matrice indique **OTA**.
@@ -115,7 +125,7 @@ Si la commande échoue, voir [En cas de problème](#en-cas-de-problème).
 Même chose, avec l'option `-s` (système de fichiers) et l'autre fichier :
 
 ```
-python espota.py -i 192.168.1.50 -p 8266 -r -s -f notifheureXL-2.0.3-esp8266-littlefs.bin
+python espota.py -i 192.168.1.50 -p 8266 -r -s -f notifheureXL-2.1.0-esp8266-littlefs.bin
 ```
 
 Attendez la fin et le redémarrage (30 secondes).
@@ -139,7 +149,7 @@ La page *Réglages* de la nouvelle interface donne aussi accès à cet import (b
 
 Ouvrez `http://192.168.1.50/` : la nouvelle interface s'affiche.
 
-- **Infos** : la version du firmware est **2.0.3** et la version de l'interface **3.1.0**.
+- **Infos** : la version du firmware est **2.1.0** et la version de l'interface **3.2.0**.
 - **Réglages** (⚙️), onglet **Paramétrage** : vos réglages MQTT, URLs et messages sont revenus.
 - **Accueil** : la ligne *MQTT* indique le nom de votre serveur avec un point vert.
 - **Home Assistant** : les entités du Notifheure sont de nouveau disponibles, avec les mêmes identifiants (`entity_id`). Vos automatisations et tableaux de bord continuent de fonctionner.
@@ -166,6 +176,58 @@ Pour les mises à jour suivantes, vous pourrez sauvegarder la configuration depu
 
 ---
 
+## Cartes compatibles et branchements
+
+Le même programme fonctionne sur deux familles de cartes. Les cartes « de référence » sont celles des Notifheure de test. Les autres sont compatibles d'après leur brochage, mais n'ont pas été essayées.
+
+### ESP8266
+
+Il faut une carte avec **4 Mo** de mémoire flash.
+
+| Carte | Compatible | Remarque |
+|---|---|---|
+| Wemos / Lolin **D1 mini** (v2, v3, v4) | **Oui** | carte de référence |
+| **NodeMCU** v2 / v3 (ESP-12E / ESP-12F) | Oui | mêmes repères D0 à D8 que le D1 mini |
+| Wemos **D1 R2** (format Arduino Uno) | Oui | ses repères D0 à D8 sont différents : branchez d'après les numéros GPIO du tableau ci-dessous |
+| D1 mini Lite, ESP-01, ESP-01S | **Non** | 1 Mo de mémoire seulement, et pas assez de broches sur l'ESP-01 |
+
+### ESP32
+
+Seul l'**ESP32 « classique »** est pris en charge (modules ESP32-WROOM-32, puce ESP32-D0WD).
+
+| Carte | Compatible | Remarque |
+|---|---|---|
+| **DevKit 38 broches** (ESP32-DevKitC, WROOM-32) | **Oui** | |
+| **DevKit 30 broches** (DOIT DevKit V1) | **Oui** | GPIO 16 et 17 sont marquées RX2 et TX2 |
+| **ESP32 D1 mini** / MiniKit (WROOM-32) | Oui | |
+| Carte avec un module **WROVER** | Oui, **sans le son** | GPIO 16 et 17 servent à la mémoire PSRAM : ni le buzzer ni le DFPlayer ne fonctionnent |
+| ESP32-**C3**, **S2**, **S3**, **C6** (dont les « C3 mini » et « S2 mini ») | **Non** | autre puce : le programme ne démarre pas, et la plupart des broches utilisées n'existent pas |
+
+Le nom du module est gravé sur son capot métallique. La page **Infos** du Notifheure indique aussi la puce, à la ligne *Plateforme*.
+
+### Branchements
+
+| Fonction | ESP8266 (D1 mini, NodeMCU) | ESP32 |
+|---|---|---|
+| Matrices : **CLK** | D5 (GPIO 14) | GPIO 18 |
+| Matrices : **DIN** | D7 (GPIO 13) | GPIO 23 |
+| Matrices : **CS** | D8 (GPIO 15) | GPIO 5 |
+| LED ou anneau de LED | D1 (GPIO 5) | GPIO 25 |
+| Buzzer, ou fil **TX** du DFPlayer | D2 (GPIO 4) | GPIO 16 |
+| Fil **RX** du DFPlayer | D6 (GPIO 12) | GPIO 17 |
+| Capteur DHT11 / DHT22 / DS18B20 | D0 (GPIO 16) | GPIO 4 |
+| Photocellule | A0 | GPIO 33 |
+| Bouton 1 (entre la broche et GND) | D4 (GPIO 2) | GPIO 32 |
+| Bouton 2 (entre la broche et GND) | D3 (GPIO 0) | GPIO 27 |
+
+- Seules les matrices sont obligatoires. Les options se choisissent ensuite dans **Réglages** > **Matériel**.
+- **Ancien Notifheure** (fabriqué avant la version 1) : CS et RX du DFPlayer sont inversés (CS sur D6, RX sur D8). Dans **Réglages** > **Matériel** > *Câblage de l'afficheur*, choisissez *Ancien Notifheure avant la V1*.
+- **ESP8266** : n'appuyez pas sur les boutons pendant le démarrage. D3 et D4 décident du mode de démarrage, et la carte ne démarrerait pas normalement.
+- Pour changer une broche ou retirer une option du programme, voir `include/pins.h`, puis recompilez.
+- **Schémas de câblage de chaque accessoire**, pour ESP8266 et ESP32 : [docs/CABLAGE.md](CABLAGE.md).
+
+---
+
 ## Installation par USB
 
 À utiliser pour :
@@ -183,13 +245,13 @@ Pour les mises à jour suivantes, vous pourrez sauvegarder la configuration depu
 **ESP8266 (Wemos D1 mini, 4 Mo)** :
 
 ```
-python -m esptool --port COM3 write_flash 0x0 notifheureXL-2.0.3-esp8266-firmware.bin 0x300000 notifheureXL-2.0.3-esp8266-littlefs.bin
+python -m esptool --port COM3 write_flash 0x0 notifheureXL-2.1.0-esp8266-firmware.bin 0x300000 notifheureXL-2.1.0-esp8266-littlefs.bin
 ```
 
 **ESP32 (ESP32-WROOM-32 / DevKit, 4 Mo)** :
 
 ```
-python -m esptool --chip esp32 --port COM3 write_flash 0x0 notifheureXL-2.0.3-esp32-factory.bin
+python -m esptool --chip esp32 --port COM3 write_flash 0x0 notifheureXL-2.1.0-esp32-factory.bin
 ```
 
 Sans rien installer, depuis Chrome ou Edge, vous pouvez aussi utiliser <https://espressif.github.io/esptool-js/> :
@@ -207,13 +269,7 @@ Si la carte ne se connecte pas, maintenez le bouton **BOOT** au moment du branch
 4. Retrouvez son adresse IP dans votre box, ou essayez `http://newnotifxl.local`. Cette adresse devient `<nom>notifxl.local` une fois le Notifheure nommé.
 5. La page **Matériel** s'ouvre pour la configuration initiale : nom, fuseau horaire, nombre de matrices, type de module, options.
 
-Les branchements diffèrent selon la carte : voir le fichier `include/pins.h` du dépôt. Sur ESP32, les matrices se branchent sur :
-
-| Signal | Broche ESP32 |
-|---|---|
-| CLK | GPIO 18 |
-| DIN | GPIO 23 |
-| CS | GPIO 5 |
+Les branchements diffèrent selon la carte : voir [Cartes compatibles et branchements](#cartes-compatibles-et-branchements).
 
 ---
 
@@ -222,8 +278,8 @@ Les branchements diffèrent selon la carte : voir le fichier `include/pins.h` du
 Même procédure qu'aux étapes 2 et 3, avec le **port 3232** et les fichiers ESP32 :
 
 ```
-python espota.py -i 192.168.1.50 -p 3232 -r -f notifheureXL-2.0.3-esp32-firmware.bin
-python espota.py -i 192.168.1.50 -p 3232 -r -s -f notifheureXL-2.0.3-esp32-littlefs.bin
+python espota.py -i 192.168.1.50 -p 3232 -r -f notifheureXL-2.1.0-esp32-firmware.bin
+python espota.py -i 192.168.1.50 -p 3232 -r -s -f notifheureXL-2.1.0-esp32-littlefs.bin
 ```
 
 ---
@@ -269,11 +325,22 @@ C'est votre navigateur qui interroge GitHub, au plus une fois par jour. Sans acc
 ## Mettre à jour l'interface web seule
 
 À partir de la version 2.0.0, l'interface peut être mise à jour **sans effacer la configuration** et sans redémarrage :
-1. ouvrez `http://192.168.1.50/Upload` ;
-2. envoyez le fichier `index.html.gz` (dossier `data/` du dépôt), sans le décompresser ;
-3. rafraîchissez la page du Notifheure.
+1. ouvrez **Réglages** (⚙️), onglet **Téléchargement** ( interface 3.2.0 et suivantes ), ou la page `http://192.168.1.50/Upload` ;
+2. envoyez le fichier `index.html.gz` (joint à la version, ou dossier `data/` du dépôt), sans le décompresser ;
+3. rafraîchissez la page du Notifheure si l'ancienne s'affiche encore ;
+4. envoyez aussi `upload.html` pour mettre à jour la page `/Upload` (facultatif).
 
-Si un mot de passe est défini, le navigateur le demande (utilisateur `admin`).
+Si un mot de passe est défini, il est demandé (utilisateur `admin`).
+
+> Safari décompresse parfois les fichiers `.gz` téléchargés : le fichier obtenu s'appelle alors `index.html` et l'onglet Téléchargement le refuse. Dans ce cas, décochez *Ouvrir automatiquement les fichiers « fiables »* dans les réglages de Safari, puis téléchargez-le à nouveau.
+
+---
+
+## Changer la langue de l'interface
+
+L'interface s'affiche en français, en anglais, en allemand ou en espagnol, selon la langue du navigateur. Les autres langues affichent l'anglais. Pour choisir vous-même, cliquez sur le **drapeau** à côté de la roue crantée ⚙️ : le choix est gardé dans le navigateur utilisé.
+
+Les textes affichés sur les matrices ne changent pas. Pour ajouter une langue : [web/langues/LISEZMOI.md](../web/langues/LISEZMOI.md).
 
 ---
 
@@ -342,12 +409,27 @@ Les fichiers `.ino` sont réunis en un seul programme à la compilation, `Notifh
 
 ## Pour le mainteneur : produire les fichiers de la version
 
+### Publier une version ( automatique )
+
+1. Mettez le numéro dans `_VERSION` ( `src/NotifheureXL.ino` ), et dans `UI_VERSION` ( `web/index.html` ) si l'interface a changé.
+2. Écrivez le texte de la release dans `docs/releases/<version>.md`.
+3. Fusionnez dans `master`, puis posez et poussez le tag :
+
+   ```
+   git tag -a 2.1.0 -m "Version 2.1.0"
+   git push origin 2.1.0
+   ```
+
+GitHub Actions ( `.github/workflows/release.yml` ) compile alors les deux cartes et publie la release avec ses fichiers, en 5 minutes environ. Si le tag ne correspond pas à `_VERSION`, ou si le texte manque, rien n'est publié : l'onglet **Actions** du dépôt indique pourquoi.
+
+### Produire les fichiers sur son ordinateur
+
 Depuis la racine du projet (PlatformIO installé) :
 
 ```
 tools/build_release.sh
 ```
 
-- Les fichiers sont créés dans `release/<version>/` : à joindre à une *Release* GitHub. Le dossier `release/` n'est pas suivi par git.
+- Les fichiers sont créés dans `release/<version>/`. Le dossier `release/` n'est pas suivi par git.
 - La version vient de `_VERSION` dans `src/NotifheureXL.ino`.
-- L'interface `data/index.html.gz` est régénérée à partir de `web/index.html`.
+- L'interface `data/index.html.gz` est régénérée à partir de `web/index.html` et des langues de `web/langues/` ( `python3 tools/build_web.py` ).
