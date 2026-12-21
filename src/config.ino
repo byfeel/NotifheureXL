@@ -249,6 +249,7 @@ void loadConfigSys(const char *fileconfig, sConfigSys  &config) {
   config.scrollSpeed=docConfig["SPEED"] | SCROLL_SPEED;
   config.intensity=docConfig["INTENSITY"] | 2;
   config.SEC=docConfig["SEC"] | true;
+  config.H12=docConfig["H12"] | false;
   config.HOR=docConfig["HOR"] | true;
   config.LUM=docConfig["LUM"] | true;
   config.REV=docConfig["REV"] | false;
@@ -328,6 +329,7 @@ String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
   else docConfig["CONFIG"]=config.config;
   docConfig["NOM"]=hardConfig.nom;
   docConfig["SEC"]=config.SEC;
+  docConfig["H12"]=config.H12;
   docConfig["HOR"]=config.HOR;
   docConfig["LUM"]=config.LUM;
   docConfig["REV"]=config.REV;
@@ -827,6 +829,7 @@ String SetOptions(String key,String value) {
     if (key=="DDHT") if (optionsBool(&configSys.DHT,value)) {upOpt=1;rep="DHT:"+String(configSys.DHT);}
     if (key=="REV") if (optionsBool(&configSys.REV,value)) {upOpt=1;rep="REV:"+String(configSys.REV);}
     if (key=="SEC") if (optionsBool(&configSys.SEC,value)) {upOpt=1;rep="SEC:"+String(configSys.SEC);}
+    if (key=="H12") if (optionsBool(&configSys.H12,value)) {upOpt=1;rep="H12:"+String(configSys.H12);}
     if (key=="HOR") if (optionsBool(&configSys.HOR,value)) {upOpt=1;rep="HOR:"+String(configSys.HOR);}
     if (key=="LUM") if (optionsBool(&configSys.LUM,value)) {
         upOpt=1;

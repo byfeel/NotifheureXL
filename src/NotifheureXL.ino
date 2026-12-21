@@ -253,6 +253,7 @@ struct sConfigSys {
   bool HA;                     // activation home assistant discovery
   char prefixdiscovery[20];    // prefix discovery pour HA
   bool SEC;
+  bool H12;                   // horloge 12 h ( point en haut a gauche pour PM )
   bool HOR;
   bool LUM;
   bool REV;

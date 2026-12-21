@@ -209,7 +209,7 @@ void displayNotif(String Msg,uint8_t NZO,byte type,textPosition_t pos, uint16_t 
 void displayHisto() {
 //LuN=configSys.intensity;
 String msgHisto;
-char djh[6];
+char djh[10];
 static int iH=0;
 static uint32_t timerhist=0;
 if( millis() - timerhist >= 60000) {
@@ -217,7 +217,8 @@ if( millis() - timerhist >= 60000) {
                timerhist = millis();
               }
 time_t t = histNotif[iH].date;
-sprintf(djh,"%02d:%02d",hour(t),minute(t));
+if (configSys.H12) sprintf(djh,"%d:%02d %s",hourFormat12(t),minute(t),isPM(t)?"PM":"AM");
+else sprintf(djh,"%02d:%02d",hour(t),minute(t));
 msgHisto=String(iH+1)+"/"+String(indexHist)+"-(";
 msgHisto+=String(djh)+") ";
 msgHisto+=histNotif[iH].Notif;
@@ -279,6 +280,12 @@ void displayClock() {
     }
 }
 
+// caracteres de l'horloge 12 h ( definis dans Font_smallclock.h et Big_Segment_Clock.h )
+#define CH_PM       71   // point PM seul
+#define CH_PAUSE_PM 72   // petit pause + point PM
+#define CH_PLAY_PM  73   // petit play + point PM
+// 74 ( \x4A ) : vide de la largeur d'un chiffre : heures 1 a 9 , evite le decalage au passage a 10
+
 void getFormatClock(char *psz, bool f)
 // Code pour affichage time
 {
@@ -296,7 +303,12 @@ void getFormatClock(char *psz, bool f)
                         createSecondes(Sec);
                         }
   //sprintf(psz, "%02d%c%02d%s", timeClient.getHours(), (f ? ':' : ' '), timeClient.getMinutes(),Sec);
-    sprintf(psz, "%c%02d%c%02d%s%c",(minuteur>0?(CRStop?92:93):' ') ,hour(), (f ? ':' : ' '), minute(),Sec,(configSys.REV?'.':' '));
+    // 1er caractere : vide ou symbole du minuteur , variante avec le point PM en haut a gauche ( polices : 71 , 72 , 73 )
+    // 12 h : heure sans zero ( 1 a 12 ) , le point PM ne prend pas de place en plus
+    bool pm=configSys.H12 && isPM();
+    char c0=(minuteur>0 ? (CRStop ? (pm ? CH_PAUSE_PM : 92) : (pm ? CH_PLAY_PM : 93)) : (pm ? CH_PM : ' '));
+    if (configSys.H12) sprintf(psz, "%c%s%d%c%02d%s%c",c0,(hourFormat12()<10 ? "\x4A" : ""),hourFormat12(), (f ? ':' : ' '), minute(),Sec,(configSys.REV?'.':' '));
+    else sprintf(psz, "%c%02d%c%02d%s%c",c0,hour(), (f ? ':' : ' '), minute(),Sec,(configSys.REV?'.':' '));
     }
 }
 else sprintf(psz,"%c",configSys.charOff);

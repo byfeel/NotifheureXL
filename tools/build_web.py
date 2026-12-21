@@ -66,6 +66,20 @@ def lire(fichier):
             ERREURS.append(f"{fichier.name} : \"{c}\" manquant")
     if re.search(r"<script|\bon\w+\s*=|https?://(?!www\.w3\.org)", str(l.get("drapeau", "")), re.I):
         ERREURS.append(f"{fichier.name} : drapeau refusé , dessin SVG simple uniquement")
+    # variantes : meme traduction , autre format de date ou autre drapeau ( ex. en-us )
+    v = l.setdefault("variantes", {})
+    if not isinstance(v, dict):
+        ERREURS.append(f"{fichier.name} : \"variantes\" doit etre une liste \"code\": {{nom , locale , drapeau}}")
+        l["variantes"] = {}
+    for code, d in l["variantes"].items():
+        if not re.fullmatch(fichier.stem + r"-[a-z]{2}", code) or not isinstance(d, dict):
+            ERREURS.append(f"{fichier.name} : variante {code} : le code doit etre {fichier.stem}-xx , ex : {fichier.stem}-us")
+            continue
+        for c in ("nom", "locale", "drapeau"):
+            if not isinstance(d.get(c), str) or not d[c]:
+                ERREURS.append(f"{fichier.name} : variante {code} : \"{c}\" manquant")
+        if re.search(r"<script|\bon\w+\s*=|https?://(?!www\.w3\.org)", str(d.get("drapeau", "")), re.I):
+            ERREURS.append(f"{fichier.name} : variante {code} : drapeau refusé , dessin SVG simple uniquement")
     if not isinstance(l.setdefault("textes", {}), dict):
         ERREURS.append(f"{fichier.name} : \"textes\" doit etre une liste \"français\": \"traduction\"")
         l["textes"] = {}
@@ -118,6 +132,9 @@ def main():
                     f"{f.name} : {len(manque)} texte(s) non traduit(s)"
                     + ("" if f.stem == "en" else " , affiché(s) en anglais") + " :\n      " + "\n      ".join(manque))
         langues[f.stem] = l
+        for code, d in l["variantes"].items():
+            langues[code] = {"nom": d.get("nom", ""), "locale": d.get("locale", ""), "drapeau": d.get("drapeau", ""),
+                             "base": f.stem, "textes": {}}
     for c in ("fr", "en"):
         if c not in langues:
             ERREURS.append(f"{c}.json : fichier obligatoire")
@@ -137,8 +154,13 @@ def main():
         print("web/langues/exemple.json mis à jour")
 
     def paquet(liste):
-        d = {c: {"nom": l["nom"], "locale": l["locale"], "drapeau": l["drapeau"],
-                 "textes": {k: l["textes"][k] for k in liste if k in l["textes"]}} for c, l in langues.items()}
+        d = {}
+        for c, l in langues.items():
+            d[c] = {"nom": l["nom"], "locale": l["locale"], "drapeau": l["drapeau"]}
+            if l.get("base"):
+                d[c]["base"] = l["base"]  # textes de la langue de base ( copiés par la page )
+            else:
+                d[c]["textes"] = {k: l["textes"][k] for k in liste if k in l["textes"]}
         return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
     print("  langues :", " , ".join(f"{c} ( {l['nom']} )" for c, l in langues.items()), "-", len(cles), "textes")

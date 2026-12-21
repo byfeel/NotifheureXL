@@ -130,6 +130,7 @@ http://192.168.1.50/Options?SEC=false
 |---|---|---|
 | `HOR` | oui / non | affiche l'horloge |
 | `SEC` | oui / non | affiche les secondes |
+| `H12` | oui / non | horloge 12 h : heure sans zéro ( 1 à 12 ) , un point en haut à gauche indique l'après-midi ( PM ). L'historique affiche « 2:48 PM ». Les heures de réveil et de mise en veille restent réglées sur 24 h |
 | `LUM` | oui / non | luminosité automatique (photocellule) |
 | `INT` | 0 à 15 | luminosité fixe, désactive la luminosité automatique |
 | `DDHT` | oui / non | affiche régulièrement la température |
@@ -175,7 +176,7 @@ http://192.168.1.50/Options?TIMEREV=07:15
 | `IP`, `RSSI`, `SSID` | réseau |
 | `UPTIME`, `HEAP` | durée de fonctionnement (secondes), mémoire libre (octets) |
 | `DATE` | heure **locale**, en secondes depuis 1970 |
-| `HOR`, `SEC`, `LUM`, `INTENSITY` | état de l'affichage |
+| `HOR`, `SEC`, `H12`, `LUM`, `INTENSITY` | état de l'affichage |
 | `PHOTOCELL`, `LUMVAL` | photocellule détectée, valeur mesurée (0 à 1023) |
 | `DHT`, `TEMP`, `HUM` | capteur détecté, température (°C), humidité (%) |
 | `LED`, `LEDINT`, `COLOR` | veilleuse |

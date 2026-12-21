@@ -181,6 +181,12 @@ String readBootLog() {
 }
 // redemarrage avec trace dans le journal ( fichier et ligne a l'origine )
 void rebootNow(const char* fichier,int line) {
+  // sauvegardes differées encore en attente ( option modifiée moins de 5 s avant ) : enregistrées avant de redemarrer
+  // sauf apres l'envoi d'un systeme de fichiers par OTA ( il ne faut pas y reecrire l'ancienne config )
+  if (!otaFS) {
+    if (configDirty) { configDirty=false; saveConfigSys(fileconfig,createJson(configSys,true)); }
+    if (histoDirty) { histoDirty=false; saveHisto(fileHist,createHisto(histNotif)); }
+  }
   bootLog("REBOOT demande "+String(fichier)+".ino ligne "+String(line)+" heap="+String(ESP.getFreeHeap()));
   platformRestart();
 }

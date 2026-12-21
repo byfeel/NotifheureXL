@@ -41,6 +41,7 @@ void MQTTsend() {
   }
   docMqtt["ip"] = WiFi.localIP().toString();
   docMqtt["sec"] = configSys.SEC;
+  docMqtt["h12"] = configSys.H12;
   docMqtt["hor"] = configSys.HOR;
   docMqtt["lum"] = configSys.LUM;
   // Si led
@@ -278,7 +279,7 @@ void haBouton(JsonDocument &doc,int btn,bool present) {
 // supprime toutes les entités du Notifheure
 void haEffaceTout(const String &prefixe) {
   const char* sensors[]={"temperature","humidity","wifi","up","ip"};
-  const char* switchs[]={"sec","hor","lum"};
+  const char* switchs[]={"sec","h12","hor","lum"};
   for (const char* o : sensors) haEfface(prefixe,"sensor",o);
   for (const char* o : switchs) haEfface(prefixe,"switch",o);
   haEfface(prefixe,"light","led");
@@ -313,6 +314,7 @@ void MQTTconfig(bool nettoyage) {
   haPublie(doc,"sensor","ip");
   // interrupteurs
   haInter(doc,"sec",F("Secondes"),F("mdi:timer-outline"));
+  haInter(doc,"h12",F("Horloge 12 h"),F("mdi:hours-24"));
   haInter(doc,"hor",F("Horloge"),F("mdi:clock-digital"));
   if (_photocell) haInter(doc,"lum",F("Luminosité automatique"),F("mdi:brightness-auto"));
   else if (nettoyage || !OPT_PHOTOCELL) haEfface(prefixe,"switch","lum");

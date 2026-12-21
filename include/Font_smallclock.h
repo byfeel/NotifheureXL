@@ -86,10 +86,10 @@ MD_MAX72XX::fontType_t clockFont[] PROGMEM =
 	5, 127, 65, 65, 65, 62,		// 68 - 'D'
 	5, 127, 73, 73, 73, 73,		// 69 - 'E'
 	5, 127, 9, 9, 9, 9,			// 70 - 'F'
-  0,   // 71 -
-  0,    // 72 -
-  0,    // 73 -
-  0,    // 74 -
+  1, 1,          // 71 - point PM ( horloge 12 h ) , meme largeur que l'espace
+  2, 225, 224,   // 72 - petit pause + point PM
+  2, 225, 64,    // 73 - petit play + point PM
+  4, 0, 0, 0, 0, // 74 - vide de la largeur d'un chiffre ( horloge 12 h , heures 1 a 9 )
   0,    // 75 -'
   0,    // 76 -
   0,    // 77 -

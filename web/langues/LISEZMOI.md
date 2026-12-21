@@ -39,6 +39,29 @@ La langue apparaît alors dans le menu du drapeau. Elle est choisie automatiquem
 
 `python3 tools/build_web.py` signale les textes manquants et les erreurs. En cas d'erreur, rien n'est construit. Ajoutez `--verifier` pour contrôler sans rien construire.
 
+## Variante d'une langue ( pays )
+
+Une variante garde **les mêmes traductions**, mais change le format des dates et des heures, ou le drapeau. Par exemple, l'anglais existe en deux versions :
+
+| Menu | Code | Date courte |
+|---|---|---|
+| English (UK) | `en` | 21/12/26, 14:05 |
+| English (US) | `en-us` | 12/21/26, 02:05 PM |
+
+Pour en ajouter une, complétez `variantes` dans le fichier de la langue, avec un code `langue-pays` en minuscules :
+
+```json
+"variantes": {
+  "en-us": {
+    "nom": "English (US)",
+    "locale": "en-US",
+    "drapeau": "<svg ...>...</svg>"
+  }
+},
+```
+
+Un navigateur réglé sur ce pays ( par exemple anglais américain ) choisit la variante automatiquement.
+
 ## Drapeau
 
 Le drapeau est un dessin SVG, car les drapeaux emoji ne s'affichent pas sous Windows. Utilisez des apostrophes `'` à l'intérieur.

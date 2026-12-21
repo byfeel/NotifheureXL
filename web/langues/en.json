@@ -1,7 +1,14 @@
 {
-  "nom": "English",
+  "nom": "English (UK)",
   "locale": "en-GB",
   "drapeau": "<svg viewBox='0 0 60 30' preserveAspectRatio='none'><path fill='#012169' d='M0 0h60v30H0z'/><path stroke='#fff' stroke-width='6' d='M0 0l60 30M60 0L0 30'/><path stroke='#C8102E' stroke-width='2.5' d='M0 0l60 30M60 0L0 30'/><path stroke='#fff' stroke-width='10' d='M30 0v30M0 15h60'/><path stroke='#C8102E' stroke-width='6' d='M30 0v30M0 15h60'/></svg>",
+  "variantes": {
+    "en-us": {
+      "nom": "English (US)",
+      "locale": "en-US",
+      "drapeau": "<svg viewBox='0 0 19 13' preserveAspectRatio='none'><path fill='#B22234' d='M0 0h19v13H0z'/><path fill='#fff' d='M0 1h19v1H0zM0 3h19v1H0zM0 5h19v1H0zM0 7h19v1H0zM0 9h19v1H0zM0 11h19v1H0z'/><path fill='#3C3B6E' d='M0 0h7.6v7H0z'/></svg>"
+    }
+  },
   "textes": {
     "Mot de passe requis": "Password required",
     "Utilisateur": "User name",
@@ -423,6 +430,7 @@
     "Fichier enregistré": "File saved",
     "Choisir un fichier": "Choose a file",
     "Aucun fichier choisi": "No file chosen",
-    "Redémarrage du Notifheure...": "Restarting the Notifheure..."
+    "Redémarrage du Notifheure...": "Restarting the Notifheure...",
+    "Format 12 h ( AM / PM )": "12-hour clock ( AM / PM )"
   }
 }

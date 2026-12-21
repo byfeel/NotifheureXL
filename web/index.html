@@ -131,13 +131,14 @@ let S={},page=null,curRoute="",clockBase=0,clockAt=0;
    T("texte français",valeurs) : traduction dans la langue affichée , sinon anglais , sinon français ; {0} {1} = valeurs
    N("texte") ou N([...]) : texte français traduit plus tard , sert seulement a le signaler a l'outil */
 const LANGS=/*LANGUES*/{};
+for(const c in LANGS)if(LANGS[c].base)LANGS[c].textes=LANGS[LANGS[c].base].textes; // variante ( ex. en-us ) : textes de sa langue
 const N=x=>x;
 let lang="fr";
 const brut=k=>{const l=LANGS[lang],e=LANGS.en;return lang==="fr"?k:(l&&l.textes[k])||(e&&e.textes[k])||k};
 const T=(k,...a)=>a.length?brut(k).replace(/\{(\d)\}/g,(m,i)=>a[i]===undefined?m:a[i]):brut(k);
 // choix memorisé dans ce navigateur , sinon langue du navigateur , sinon anglais
 const langChoix=()=>{try{const l=localStorage.getItem("lang");return LANGS[l]?l:""}catch(e){return ""}};
-const langAuto=()=>{const l=String(navigator.language||"").toLowerCase().split("-")[0];return LANGS[l]?l:LANGS.en?"en":"fr"};
+const langAuto=()=>{const n=String(navigator.language||"").toLowerCase(),l=n.split("-")[0];return LANGS[n]?n:LANGS[l]?l:LANGS.en?"en":"fr"};
 
 /* ---------- outils ---------- */
 const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -177,11 +178,12 @@ const getJ=u=>req(u).then(r=>r.json());
 const getT=u=>req(u).then(r=>r.text());
 const postForm=(u,o)=>req(u,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:q(o)}).then(r=>r.text());
 // heure du Notifheure : epoch "local" -> affichage en UTC pour ne pas decaler deux fois
-let LOC="fr-FR",fT,fD,fS; // selon la langue , voir setLang
+let LOC="fr-FR",fT,fD,fS,fH12; // selon la langue , voir setLang
+const H12=()=>"H12" in S?!!S.H12:!!new Intl.DateTimeFormat(LOC,{hour:"numeric"}).resolvedOptions().hour12; // reglage 12/24 h du Notifheure , sinon celui de la langue
 function formats(){
-  const f=o=>new Intl.DateTimeFormat(LOC,Object.assign({timeZone:"UTC"},o)),d="2-digit";
-  fT=f({hour:d,minute:d,second:d});fD=f({weekday:"long",day:"numeric",month:"long",year:"numeric"});
-  fS=f({day:d,month:d,year:d,hour:d,minute:d});
+  const f=o=>new Intl.DateTimeFormat(LOC,Object.assign({timeZone:"UTC",hour12:H12()},o)),d="2-digit",h=H12()?"numeric":d; // 12 h ( ex. US ) : 2:48 PM sans zéro
+  fT=f({hour:h,minute:d,second:d});fD=f({weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  fS=f({day:d,month:d,year:d,hour:h,minute:d});
 }
 const dt=e=>e?fS.format(new Date(e*1000)):"-";
 function dur(s){s=Math.max(0,s|0);const d=s/86400|0,h=s%86400/3600|0,m=s%3600/60|0;return (d?d+" "+T("j")+" ":"")+(d||h?h+" h ":"")+m+" min"}
@@ -234,7 +236,7 @@ document.addEventListener("input",e=>{const t=e.target;if(t.type==="range"){cons
 
 /* ---------- donnees ---------- */
 async function load(){
-  try{S=await getJ("/getInfo");$("err").style.display="none";$("nom").textContent=(S.NOM||"")+" · "+(S.ESP||"");clockBase=S.DATE;clockAt=Date.now();return true}
+  try{S=await getJ("/getInfo");$("err").style.display="none";$("nom").textContent=(S.NOM||"")+" · "+(S.ESP||"");clockBase=S.DATE;clockAt=Date.now();if(S.H12!==fH12){fH12=S.H12;formats()}return true}
   catch(e){$("err").style.display="block";return false}
 }
 async function opt(o,quiet){
@@ -281,7 +283,7 @@ P[""]={nav:N("Accueil"),html:()=>`
   <div class="row"><span>MQTT</span><span id="mqtt"></span></div>
 </section>
 <section class="c"><h2>${T("Affichage")}</h2>
-  ${F.sw("HOR",T("Horloge"),S.HOR)}${F.sw("SEC",T("Secondes"),S.SEC)}
+  ${F.sw("HOR",T("Horloge"),S.HOR)}${F.sw("H12",T("Format 12 h ( AM / PM )"),S.H12)}${F.sw("SEC",T("Secondes"),S.SEC)}
   <div id="wDDHT">${F.sw("DDHT",T("Température sur la matrice"),S.DDHT)}</div>
   <div id="wLUM">${F.sw("LUM",T("Luminosité automatique"),S.LUM)}</div>
   ${F.range("INT",T("Luminosité"),0,15,S.INTENSITY," / 15")}
@@ -294,7 +296,7 @@ P[""]={nav:N("Accueil"),html:()=>`
 </section>
 <section class="c"><h2>${T("Dernières notifications")}</h2><table id="hist"><tr><td class="mu">${T("Chargement...")}</td></tr></table></section>`,
 init(){
-  ["HOR","SEC","DDHT","LUM","LED"].forEach(k=>$(k).onchange=e=>opt({[k]:e.target.checked}));
+  ["HOR","H12","SEC","DDHT","LUM","LED"].forEach(k=>$(k).onchange=e=>opt({[k]:e.target.checked}));
   $("INT").onchange=e=>opt({INT:e.target.value});
   $("LEDINT").onchange=e=>opt({LEDINT:e.target.value});
   $("COLOR").onchange=e=>opt({COLOR:e.target.value});
@@ -321,7 +323,7 @@ update(){
   $("ntp").innerHTML=S.NTPOK?dot("ok",dt(S.LASTSYNCHRO)):dot("wa",T("En attente"));
   $("mqtt").innerHTML=!S.BROKER?dot("",T("Désactivé")):S.STATEBROKER?dot("ok",esc(S.SRVBROKER)):dot("er",T("Déconnecté"));
   $("SEC").previousElementSibling.textContent=T("Secondes")+(S.SEC&&S.ZONETIME<5&&(S.REV||S.MINUTEUR>0)?" ( "+(S.MINUTEUR>0?T("masquées : minuteur en cours"):T("masquées : alarme active"))+" )":"");
-  ["HOR","SEC","DDHT","LUM","LED"].forEach(k=>{const e=$(k);if(document.activeElement!==e)e.checked=!!S[k]});
+  ["HOR","H12","SEC","DDHT","LUM","LED"].forEach(k=>{const e=$(k);if(document.activeElement!==e)e.checked=!!S[k]});
   $("wDDHT").style.display=S.DHT||S.DDHT?"":"none";
   $("wLUM").style.display=S.PHOTOCELL?"":"none";
   const it=$("INT");if(document.activeElement!==it){it.value=S.INTENSITY;$("INT_o").textContent=S.INTENSITY+" / 15"}
@@ -671,7 +673,7 @@ P["setup"]={nav:N("Matériel"),html:()=>{
 init(){
   let zp=(S.ZP||[]).slice();
   const el=$("fs").elements;
-  const tzCheck=()=>{const v=el.tzname.value.trim();try{new Intl.DateTimeFormat("fr",{timeZone:v});const o=tzOff(v);$("tzinfo").textContent=T("Décalage actuel :")+" UTC"+(o>=0?"+":"")+(o/60)+" · "+T("heure :")+" "+new Date().toLocaleTimeString(LOC,{timeZone:v,hour:"2-digit",minute:"2-digit"});el.tzname.setCustomValidity("");el.tzoffset.value=o}catch(e){$("tzinfo").textContent=T("Fuseau horaire inconnu");el.tzname.setCustomValidity(T("Fuseau horaire inconnu"))}};
+  const tzCheck=()=>{const v=el.tzname.value.trim();try{new Intl.DateTimeFormat("fr",{timeZone:v});const o=tzOff(v);$("tzinfo").textContent=T("Décalage actuel :")+" UTC"+(o>=0?"+":"")+(o/60)+" · "+T("heure :")+" "+new Date().toLocaleTimeString(LOC,{timeZone:v,hour:H12()?"numeric":"2-digit",minute:"2-digit"});el.tzname.setCustomValidity("");el.tzoffset.value=o}catch(e){$("tzinfo").textContent=T("Fuseau horaire inconnu");el.tzname.setCustomValidity(T("Fuseau horaire inconnu"))}};
   el.tzname.oninput=tzCheck;tzCheck();
   $("btz").onclick=()=>{el.tzname.value=Intl.DateTimeFormat().resolvedOptions().timeZone;tzCheck()};
   const zones=()=>{

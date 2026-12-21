@@ -74,10 +74,10 @@ MD_MAX72XX::fontType_t numeric7SegXL[] PROGMEM = {
     10, 62, 127, 193, 193, 193, 193, 193, 193, 127, 62,		// 68 - 'D'
     10, 62, 127, 193, 193, 193, 193, 193, 193, 65, 0,		// 69 - 'E'
     10, 62, 127, 1, 1, 1, 1, 1, 1, 1, 0,		// 70 - 'F'
-    0,		// 71 - 'G'
-    0,		// 72 - 'H'
-    0,		// 73 - 'I'
-    0,		// 74 - 'J'
+    2, 0, 0,		// 71 - point PM ( horloge 12 h ) : bas vide , le point est en 199
+    3, 248, 0, 248,		// 72 - petit pause + point PM ( point en 200 )
+    3, 248, 112, 32,		// 73 - petit play + point PM ( point en 201 )
+    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,		// 74 - vide de la largeur d'un chiffre ( horloge 12 h , heures 1 a 9 )
     0,		// 75 - 'K'
     0,		// 76 - 'L'
     0,		// 77 - 'M'
@@ -202,10 +202,10 @@ MD_MAX72XX::fontType_t numeric7SegXL[] PROGMEM = {
     10, 0, 0, 128, 128, 128, 128, 128, 128, 254, 124,		// 196
     10, 124, 254, 131, 131, 131, 131, 131, 131, 130, 0,		// 197
     10, 124, 254, 131, 131, 131, 131, 131, 131, 130, 0,		// 198
-    0,		// 199
-    0,		// 200
-    0,		// 201
-    0,		// 202
+    2, 3, 3,		// 199 - point PM 2x2 en haut a gauche
+    3, 3, 3, 0,		// 200 - point PM ( avec petit pause )
+    3, 3, 3, 0,		// 201 - point PM ( avec petit play )
+    10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,		// 202 - vide haut ( 74 )
     0,		// 203
     0,		// 204
     0,		// 205
