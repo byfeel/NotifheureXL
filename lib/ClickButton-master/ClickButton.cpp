@@ -106,9 +106,9 @@ ClickButton::ClickButton(uint8_t buttonPin, boolean activeType, boolean internal
   multiclickTime = 250;           // Time limit for multi clicks
   longClickTime  = 1000;          // time until "long" click register
   changed        = false;
-  pinMode(_pin, INPUT);
-  // Turn on internal pullup resistor if applicable
-  if (_activeHigh == LOW && internalPullup == CLICKBTN_PULLUP) digitalWrite(_pin,HIGH);
+  // Notifheure : pull-up interne par pinMode ( digitalWrite(HIGH) ne l'active pas sur ESP32 ) - comme ClickButton 1.1.0
+  if (_activeHigh == LOW && internalPullup == CLICKBTN_PULLUP) pinMode(_pin, INPUT_PULLUP);
+  else pinMode(_pin, INPUT);
 }
 
 
