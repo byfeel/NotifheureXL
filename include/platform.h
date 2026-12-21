@@ -105,7 +105,7 @@ inline void platformFSInfo(size_t &total, size_t &used) {
 // peut ne plus rien recevoir ( "aucun reseau" , portail AP-NotifXL en boucle ) jusqu'a ce qu'on
 // debranche l'alimentation. Option 3 = calibration complete ( environ 200 ms de plus au demarrage ).
 // ( fichier inclus une seule fois : NotifheureXL.ino )
-#if defined(ESP8266)
+#if defined(ESP8266) && !defined(RF_CAL_DEFAUT)   // RF_CAL_DEFAUT : essai de comparaison , calibration du SDK
 RF_PRE_INIT() {
   system_phy_set_powerup_option(3);
 }
@@ -127,6 +127,42 @@ inline void platformWifiTrackReasons() {
                ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 #endif
 }
+inline uint8_t platformWifiReasonsCount() { return _wifiReasonsN; }
+
+// compteur de demarrages sans wifi : conservé lors d'un redemarrage logiciel , perdu a la mise hors tension
+// ESP8266 : memoire RTC utilisateur , blocs 96-97 ( le debut est utilisé par l'OTA : eboot )
+#define RTC_WIFI_MAGIC 0x4E584C31UL
+#if defined(ESP32)
+RTC_NOINIT_ATTR static uint32_t _rtcWifiMagic;
+RTC_NOINIT_ATTR static uint32_t _rtcWifiFails;
+#endif
+inline uint32_t platformWifiFailsGet() {
+#if defined(ESP8266)
+  uint32_t d[2];
+  if (!ESP.rtcUserMemoryRead(96,d,sizeof(d)) || d[0]!=RTC_WIFI_MAGIC) return 0;
+  return d[1];
+#else
+  return _rtcWifiMagic==RTC_WIFI_MAGIC ? _rtcWifiFails : 0;
+#endif
+}
+inline void platformWifiFailsSet(uint32_t n) {
+#if defined(ESP8266)
+  uint32_t d[2]={RTC_WIFI_MAGIC,n};
+  ESP.rtcUserMemoryWrite(96,d,sizeof(d));
+#else
+  _rtcWifiMagic=RTC_WIFI_MAGIC;
+  _rtcWifiFails=n;
+#endif
+}
+
+// puissance d'emission reduite ( ESP8266 : 17 dBm au lieu de 20.5 ) : moins de pic de courant
+// au demarrage , utile si l'alimentation est un peu juste
+inline void platformWifiPower() {
+#if defined(ESP8266)
+  WiFi.setOutputPower(17);
+#endif
+}
+
 inline String platformWifiReasons() {
   String r;
   for (uint8_t i=0;i<_wifiReasonsN;i++) { if (i) r+=","; r+=String(_wifiReasons[i]); }

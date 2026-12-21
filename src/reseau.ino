@@ -253,22 +253,42 @@ WiFiManager wifiManager;
   //or use this for auto generated name ESP + ChipID
 unsigned long wifiT0=millis();
 platformWifiTrackReasons();   // codes de refus de la box , pour le journal
-// wifi deja enregistré : on insiste ( 6 essais de 20 s ) sans ouvrir le portail ,
-// certaines box refusent l'appareil quelques minutes apres un redemarrage
+platformWifiPower();
+// wifi deja enregistré : pas de portail tout de suite
+//  1 - 2 essais de 20 s
+//  2 - la box refuse ( codes recus , certaines box refusent quelques minutes apres un redemarrage ) : 4 essais de plus
+//      aucune reponse ( radio sourde apres un redemarrage logiciel , certains ESP8266 ) : seul un redemarrage aide
+//  3 - toujours rien : redemarrage immediat , le portail AP ne s'ouvre qu'apres WIFI_FAILS_PORTAIL demarrages ratés d'affilée
+#define WIFI_FAILS_PORTAIL 10
 bool hasSaved = wifiManager.getWiFiIsSaved();
+uint32_t wifiFails = platformWifiFailsGet();
+bool connected;
 if (hasSaved) {
   wifiManager.setEnableConfigPortal(false);
-  wifiManager.setConnectRetries(6);
+  wifiManager.setConnectRetries(2);
   P.print("WiFi ...");
-}
-bool connected = wifiManager.autoConnect("AP-NotifXL");
-if (!connected && hasSaved) {
-  // toujours pas de connexion : portail en dernier recours
-  bootLog("WIFI echec apres "+String((millis()-wifiT0)/1000)+"s status="+String(WiFi.status())+" refus box: "+platformWifiReasons());
-  wifiManager.setEnableConfigPortal(true);
-  wifiManager.setConnectRetries(3);
-  connected = wifiManager.startConfigPortal("AP-NotifXL");
-}
+  connected = wifiManager.autoConnect("AP-NotifXL");
+  if (!connected && platformWifiReasonsCount()>0) {
+    wifiManager.setConnectRetries(4);
+    connected = wifiManager.autoConnect("AP-NotifXL");
+  }
+  if (!connected) {
+    wifiFails++;
+    bootLog("WIFI echec apres "+String((millis()-wifiT0)/1000)+"s status="+String(WiFi.status())+" refus box: "+platformWifiReasons()+" demarrage rate "+String(wifiFails)+"/" + String(WIFI_FAILS_PORTAIL));
+    if (wifiFails<WIFI_FAILS_PORTAIL) {
+      platformWifiFailsSet(wifiFails);
+      P.print("Reboot");
+      delay(200);
+      rebootNow("reseau",__LINE__);
+    }
+    // demarrages ratés en serie : portail en dernier recours
+    platformWifiFailsSet(0);
+    wifiManager.setEnableConfigPortal(true);
+    wifiManager.setConnectRetries(3);
+    connected = wifiManager.startConfigPortal("AP-NotifXL");
+  }
+} else connected = wifiManager.autoConnect("AP-NotifXL");
+if (connected) platformWifiFailsSet(0);
 bootLog(String("WIFI ")+(connected?"connecte":"ECHEC")+" en "+String((millis()-wifiT0)/1000)+"s status="+String(WiFi.status())+" rssi="+String(WiFi.RSSI())+" refus box: "+platformWifiReasons()+(wifiSaved?" ( identifiants saisis au portail )":""));
 if (wifiSaved) {
       // nouveaux identifiants enregistrés depuis le portail

@@ -675,9 +675,11 @@ chipID = platformChipId();
       networkName = mdnsName;
       networkName +="-"+idNotif;
       platformSetHostname(networkName.c_str());
-// Connexion WIFI
+// Connexion WIFI ( matrices au minimum pendant la connexion : moins de courant pendant la calibration radio )
+  P.setIntensity(0);
   wifiMan();
   platformWifiNoSleep();
+  P.setIntensity(1);
 
    // preparation topic
    String l;
