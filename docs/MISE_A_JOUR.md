@@ -10,6 +10,16 @@ Durée : environ 15 minutes. Le Notifheure est indisponible 2 à 3 minutes.
 
 ---
 
+## Ce qui change en 2.1.0
+
+- **Interface en quatre langues** : français, anglais, allemand et espagnol, selon la langue du navigateur ou au choix avec le drapeau.
+- **Nouvel onglet Téléchargement** dans les réglages : mettre à jour l'interface ou importer une configuration.
+- **Page Infos** : dernier clic de chaque bouton, état de la mémoire, et valeurs mises à jour toutes les 10 secondes.
+- **Relais actif à l'état bas** : nouveau choix pour la sortie visuelle. La sortie son « Relais », qui ne fonctionnait pas, est retirée.
+- **Corrections** : boutons sur ESP32, mises à jour par WiFi de l'ESP32 qui échouaient souvent vers 60-70 %.
+- **Plus de mémoire libre** sur ESP8266 (4 Ko).
+- **Nouveau guide de câblage**, avec un schéma par accessoire : [CABLAGE.md](CABLAGE.md).
+
 ## Ce qui change en 2.0.0
 
 - **Nouvelle interface web V3**, 20 fois plus légère : elle s'affiche en une seconde, même avec un WiFi faible, et ne charge plus rien depuis Internet. Elle a un thème clair ou sombre automatique et s'adapte aux téléphones.
@@ -399,12 +409,27 @@ Les fichiers `.ino` sont réunis en un seul programme à la compilation, `Notifh
 
 ## Pour le mainteneur : produire les fichiers de la version
 
+### Publier une version ( automatique )
+
+1. Mettez le numéro dans `_VERSION` ( `src/NotifheureXL.ino` ), et dans `UI_VERSION` ( `web/index.html` ) si l'interface a changé.
+2. Écrivez le texte de la release dans `docs/releases/<version>.md`.
+3. Fusionnez dans `master`, puis posez et poussez le tag :
+
+   ```
+   git tag -a 2.1.0 -m "Version 2.1.0"
+   git push origin 2.1.0
+   ```
+
+GitHub Actions ( `.github/workflows/release.yml` ) compile alors les deux cartes et publie la release avec ses fichiers, en 5 minutes environ. Si le tag ne correspond pas à `_VERSION`, ou si le texte manque, rien n'est publié : l'onglet **Actions** du dépôt indique pourquoi.
+
+### Produire les fichiers sur son ordinateur
+
 Depuis la racine du projet (PlatformIO installé) :
 
 ```
 tools/build_release.sh
 ```
 
-- Les fichiers sont créés dans `release/<version>/` : à joindre à une *Release* GitHub. Le dossier `release/` n'est pas suivi par git.
+- Les fichiers sont créés dans `release/<version>/`. Le dossier `release/` n'est pas suivi par git.
 - La version vient de `_VERSION` dans `src/NotifheureXL.ino`.
 - L'interface `data/index.html.gz` est régénérée à partir de `web/index.html` et des langues de `web/langues/` ( `python3 tools/build_web.py` ).

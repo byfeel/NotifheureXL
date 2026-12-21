@@ -7,15 +7,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PIO="${PIO:-$HOME/.platformio/penv/bin/pio}"
-PY="${PY:-$HOME/.platformio/penv/bin/python}"
+# Mac / PC : PlatformIO de VS Code ( ~/.platformio/penv ) - GitHub Actions : platformio installé par pip
+PIO="${PIO:-$(command -v pio || echo "$HOME/.platformio/penv/bin/pio")}"
+if [ -z "${PY:-}" ]; then
+  if [ -x "$HOME/.platformio/penv/bin/python" ]; then PY="$HOME/.platformio/penv/bin/python"; else PY=python3; fi
+fi
 ESPTOOL="$HOME/.platformio/packages/tool-esptoolpy/esptool.py"
 BOOT_APP0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
 
 VER=$(sed -n 's/^#define _VERSION "\(.*\)"/\1/p' src/NotifheureXL.ino)
 OUT="release/$VER"
 mkdir -p "$OUT"
-rm -f "$OUT"/*.bin "$OUT"/*.html* "$OUT/SHA256SUMS.txt"   # garde TEXTE_RELEASE.md
+rm -f "$OUT"/*.bin "$OUT"/*.html* "$OUT/SHA256SUMS.txt"
 echo "== NotifheureXL $VER"
 
 # l'interface web : web/ + web/langues/ -> data/
@@ -34,7 +37,9 @@ B32=.pio/build/esp32dev
 cp "$B32/firmware.bin" "$OUT/notifheureXL-$VER-esp32-firmware.bin"
 cp "$B32/littlefs.bin" "$OUT/notifheureXL-$VER-esp32-littlefs.bin"
 # adresses : voir partitions_esp32.csv
-"$PY" "$ESPTOOL" --chip esp32 merge_bin -o "$OUT/notifheureXL-$VER-esp32-factory.bin" \
+# esptool : paquet python s'il est installé , sinon celui de PlatformIO
+if "$PY" -c "import esptool" 2>/dev/null; then ESPCMD=("$PY" -m esptool); else ESPCMD=("$PY" "$ESPTOOL"); fi
+"${ESPCMD[@]}" --chip esp32 merge_bin -o "$OUT/notifheureXL-$VER-esp32-factory.bin" \
   --flash_mode dio --flash_freq 40m --flash_size 4MB \
   0x1000 "$B32/bootloader.bin" 0x8000 "$B32/partitions.bin" 0xe000 "$BOOT_APP0" \
   0x10000 "$B32/firmware.bin" 0x330000 "$B32/littlefs.bin" >/dev/null

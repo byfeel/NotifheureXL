@@ -54,15 +54,9 @@ The wiring diagrams in [docs/schemas/](docs/schemas/) are easy to follow without
 
 ## Latest release: 2.1.0
 
-- Web interface 3.2.0 in several languages, chosen from the browser language or with the flag
+- Web interface 3.2.0 in English, French, German and Spanish, chosen from the browser language or with the flag
 - One file per language in `web/langues`, with a template to add new ones
 - Settings: new Upload tab (web interface update, configuration import)
-
-## In development
-
-These changes are not released yet:
-
-- Web interface in Spanish
 - Info page: last click of each button, memory diagnostics, values refreshed every 10 seconds
 - Visual output: relay that is active when its input is low
 - Fixes: buttons on ESP32, ESP32 OTA updates that often failed at around 60-70 %

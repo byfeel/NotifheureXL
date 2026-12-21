@@ -18,9 +18,11 @@
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
 
 ******************************
-En cours ( branche maj-bibliotheques )
+Version 2.1.0
 ******************************
-* Interface : espagnol ajouté
+* Interface 3.2.0 multilingue : français , anglais , allemand , espagnol , selon la langue du navigateur ou au choix par le drapeau
+* Dossier web/langues : un fichier par langue , avec un modèle pour en ajouter
+* Réglages : nouvel onglet Téléchargement ( mise à jour de l'interface , import de la configuration )
 * Page Infos : dernier clic de chaque bouton , mémoire ( plus grand bloc , fragmentation ) , valeurs mises à jour toutes les 10 s
 * Sortie visuelle : relais actif à l'état bas ; sortie son « Relais » supprimée ( elle n'a jamais fonctionné )
 * Correction : boutons sur ESP32 ( résistance interne non activée )
@@ -29,13 +31,6 @@ En cours ( branche maj-bibliotheques )
 * Test Internet sur une adresse dédiée ( plus sur byfeel.info )
 * Bibliothèques à jour , NTPClient et EspSoftwareSerial retirées du dossier lib
 * Documentation : cartes compatibles et schémas de câblage des accessoires
-
-******************************
-Version 2.1.0
-******************************
-* Interface 3.2.0 multilingue : français , anglais , allemand , selon la langue du navigateur ou au choix par le drapeau
-* Dossier web/langues : un fichier par langue , avec un modèle pour en ajouter
-* Réglages : nouvel onglet Téléchargement ( mise à jour de l'interface , import de la configuration )
 
 ******************************
 Version 2.0.3
