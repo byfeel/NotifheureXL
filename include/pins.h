@@ -12,6 +12,10 @@
 //
 // Le brochage est choisi automatiquement selon la carte compilée
 // ( environnement platformio d1_mini = ESP8266 , esp32dev = ESP32 ).
+// Cartes compatibles : docs/MISE_A_JOUR.md , section "Cartes compatibles et branchements"
+//   ESP8266 : 4 Mo de flash ( D1 mini , NodeMCU ... )
+//   ESP32   : ESP32 classique uniquement ( WROOM-32 ) , pas de C3 / S2 / S3 / C6
+//             module WROVER : GPIO 16 et 17 pris par la PSRAM ( pas de son : buzzer et DFPlayer )
 // Une erreur de compilation signale deux options sur la meme broche.
 // ******************************************************************
 #pragma once

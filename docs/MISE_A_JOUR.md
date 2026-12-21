@@ -166,6 +166,57 @@ Pour les mises à jour suivantes, vous pourrez sauvegarder la configuration depu
 
 ---
 
+## Cartes compatibles et branchements
+
+Le même programme fonctionne sur deux familles de cartes. Les cartes « de référence » sont celles des Notifheure de test. Les autres sont compatibles d'après leur brochage, mais n'ont pas été essayées.
+
+### ESP8266
+
+Il faut une carte avec **4 Mo** de mémoire flash.
+
+| Carte | Compatible | Remarque |
+|---|---|---|
+| Wemos / Lolin **D1 mini** (v2, v3, v4) | **Oui** | carte de référence |
+| **NodeMCU** v2 / v3 (ESP-12E / ESP-12F) | Oui | mêmes repères D0 à D8 que le D1 mini |
+| Wemos **D1 R2** (format Arduino Uno) | Oui | ses repères D0 à D8 sont différents : branchez d'après les numéros GPIO du tableau ci-dessous |
+| D1 mini Lite, ESP-01, ESP-01S | **Non** | 1 Mo de mémoire seulement, et pas assez de broches sur l'ESP-01 |
+
+### ESP32
+
+Seul l'**ESP32 « classique »** est pris en charge (modules ESP32-WROOM-32, puce ESP32-D0WD).
+
+| Carte | Compatible | Remarque |
+|---|---|---|
+| **DevKit 38 broches** (ESP32-DevKitC, WROOM-32) | **Oui** | |
+| **DevKit 30 broches** (DOIT DevKit V1) | **Oui** | GPIO 16 et 17 sont marquées RX2 et TX2 |
+| **ESP32 D1 mini** / MiniKit (WROOM-32) | Oui | |
+| Carte avec un module **WROVER** | Oui, **sans le son** | GPIO 16 et 17 servent à la mémoire PSRAM : ni le buzzer ni le DFPlayer ne fonctionnent |
+| ESP32-**C3**, **S2**, **S3**, **C6** (dont les « C3 mini » et « S2 mini ») | **Non** | autre puce : le programme ne démarre pas, et la plupart des broches utilisées n'existent pas |
+
+Le nom du module est gravé sur son capot métallique. La page **Infos** du Notifheure indique aussi la puce, à la ligne *Plateforme*.
+
+### Branchements
+
+| Fonction | ESP8266 (D1 mini, NodeMCU) | ESP32 |
+|---|---|---|
+| Matrices : **CLK** | D5 (GPIO 14) | GPIO 18 |
+| Matrices : **DIN** | D7 (GPIO 13) | GPIO 23 |
+| Matrices : **CS** | D8 (GPIO 15) | GPIO 5 |
+| LED ou anneau de LED | D1 (GPIO 5) | GPIO 25 |
+| Buzzer, ou fil **TX** du DFPlayer | D2 (GPIO 4) | GPIO 16 |
+| Fil **RX** du DFPlayer | D6 (GPIO 12) | GPIO 17 |
+| Capteur DHT11 / DHT22 / DS18B20 | D0 (GPIO 16) | GPIO 4 |
+| Photocellule | A0 | GPIO 33 |
+| Bouton 1 (entre la broche et GND) | D4 (GPIO 2) | GPIO 32 |
+| Bouton 2 (entre la broche et GND) | D3 (GPIO 0) | GPIO 27 |
+
+- Seules les matrices sont obligatoires. Les options se choisissent ensuite dans **Réglages** > **Matériel**.
+- **Ancien Notifheure** (fabriqué avant la version 1) : CS et RX du DFPlayer sont inversés (CS sur D6, RX sur D8). Dans **Réglages** > **Matériel** > *Câblage de l'afficheur*, choisissez *Ancien Notifheure avant la V1*.
+- **ESP8266** : n'appuyez pas sur les boutons pendant le démarrage. D3 et D4 décident du mode de démarrage, et la carte ne démarrerait pas normalement.
+- Pour changer une broche ou retirer une option du programme, voir `include/pins.h`, puis recompilez.
+
+---
+
 ## Installation par USB
 
 À utiliser pour :
@@ -207,13 +258,7 @@ Si la carte ne se connecte pas, maintenez le bouton **BOOT** au moment du branch
 4. Retrouvez son adresse IP dans votre box, ou essayez `http://newnotifxl.local`. Cette adresse devient `<nom>notifxl.local` une fois le Notifheure nommé.
 5. La page **Matériel** s'ouvre pour la configuration initiale : nom, fuseau horaire, nombre de matrices, type de module, options.
 
-Les branchements diffèrent selon la carte : voir le fichier `include/pins.h` du dépôt. Sur ESP32, les matrices se branchent sur :
-
-| Signal | Broche ESP32 |
-|---|---|
-| CLK | GPIO 18 |
-| DIN | GPIO 23 |
-| CS | GPIO 5 |
+Les branchements diffèrent selon la carte : voir [Cartes compatibles et branchements](#cartes-compatibles-et-branchements).
 
 ---
 

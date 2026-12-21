@@ -9,6 +9,8 @@
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
 
+**Cartes compatibles ( ESP8266 , ESP32 ) et branchements : [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md#cartes-compatibles-et-branchements)**
+
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
 
 ******************************
