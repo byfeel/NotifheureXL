@@ -102,6 +102,9 @@ if (hardConfig.matMark != MAT_MARK || hardConfig.matType > MD_MAX72XX::DR1CR1RR1
   hardConfig.matMark=MAT_MARK;
   writeOK=true;
 }
+// sortie son "relais" ( 3 ) jamais gérée : supprimée , valeurs hors limites remises a 0
+if (hardConfig.typeAudio < 0 || hardConfig.typeAudio > 2) { hardConfig.typeAudio=0; writeOK=true; }
+if (hardConfig.typeLED < 0 || hardConfig.typeLED > 4) { hardConfig.typeLED=0; writeOK=true; }
 /*
 if (hardConfig.EPvers<2) {
   writeOK=true;
@@ -702,7 +705,7 @@ String setConfig(String key,String value) {
         if (key=="btn1") if (optionsBool(&hardConfig.btn1,value)) upCfg|=CFG_EEPROM;
         if (key=="btn2") if (optionsBool(&hardConfig.btn2,value)) upCfg|=CFG_EEPROM;
         if (key=="clic") {optionsSplit(configSys.clic,value,',',ARRAY_LEN(configSys.clic));upCfg|=CFG_JSON;}
-        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 3 : 0));upCfg|=CFG_EEPROM;}
+        if (key=="typeled") {optionsNum(&hardConfig.typeLED,value,0,(OPT_SORTIE ? 4 : 0));upCfg|=CFG_EEPROM;}
         if (key=="fxint") {optionsNum(&configSys.fxint,value,0,100);upCfg|=CFG_JSON;}
         if (key=="intled") {optionsNum(&configSys.LEDINT,value,0,100);upCfg|=CFG_JSON;}
         if (key=="color") {optionsNum(&configSys.fxcolor,value,0,7);upCfg|=CFG_JSON;}
@@ -715,7 +718,7 @@ String setConfig(String key,String value) {
         if (key=="lummax") {optionsNum(&configSys.lumMax,value,0,15);upCfg|=CFG_JSON;}
         if (key=="lumref") {optionsNum(&configSys.lumRef,value,20,1023);upCfg|=CFG_JSON;}
         if (key=="cablage") {optionsNum(&hardConfig.cablage,value,0,1);upCfg|=CFG_EEPROM;}
-        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 4 : 0));upCfg|=CFG_EEPROM;}
+        if (key=="typeaudio") {optionsNum(&hardConfig.typeAudio,value,0,(OPT_AUDIO ? 2 : 0));upCfg|=CFG_EEPROM;}
         if (key=="tzname") { val=value;
           val.toCharArray(hardConfig.TZname,sizeof(hardConfig.TZname));
           upCfg|=CFG_EEPROM;

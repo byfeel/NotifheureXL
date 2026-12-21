@@ -41,7 +41,7 @@ void GetTemp() {
   }
 }
 
-// fonction audio ( 0:none , 1 : Buzzer , 2 = MP3player , 4 = relais , 5 = sortie PIN digital)
+// fonction audio ( 0:none , 1 : Buzzer , 2 = MP3player )
 void audio(char action)
 {
 switch (hardConfig.typeAudio) {
@@ -92,9 +92,14 @@ switch (hardConfig.typeAudio) {
   else AUDIONOTIF=false;
 }
 
+// sortie visuelle de type relais ( 2 : actif a l'etat haut , 4 : actif a l'etat bas )
+bool sortieRelais() { return hardConfig.typeLED==2 || hardConfig.typeLED==4; }
+// niveau de la broche pour activer ( true ) ou couper ( false ) le relais
+bool niveauRelais(bool actif) { return hardConfig.typeLED==4 ? !actif : actif; }
+
 void cmdLED(bool val,int intLED,byte C) {
   uint32_t color=couleur[C];
-  if (intLED<=0 && hardConfig.typeLED !=2 ) val=false;
+  if (intLED<=0 && !sortieRelais() ) val=false;
   switch (hardConfig.typeLED) {
     case 1 : // Led interne  - true = LOW
     {
@@ -107,10 +112,10 @@ void cmdLED(bool val,int intLED,byte C) {
       analogWrite(LEDPIN,intLED);
     } // fin 1
     break;
-    case 2 : // relais ou autre sortie ( true= High)
+    case 2 : // relais actif a l'etat haut
+    case 4 : // relais actif a l'etat bas
     {
-
-      digitalWrite(LEDPIN,val);
+      digitalWrite(LEDPIN,niveauRelais(val));
     }
     break;
     case 3 : //Ring
@@ -221,7 +226,7 @@ void ledFxUpdate() {
 void fxLED(byte c, bool blocking) {
   DBG(" FXLED : valeur fx="+String(notifLed.fx)+" typeLED ="+String(hardConfig.typeLED)+" couleur ="+String(c));
   if (hardConfig.typeLED==1) notifLed.fx = constrain(notifLed.fx, 1, 3);   // led simple : allumé , flash , fondu
-  else if (hardConfig.typeLED==2) {notifLed.fx=1;notifLed.speed=100;}    // relais : allumé
+  else if (sortieRelais()) {notifLed.fx=1;notifLed.speed=100;}    // relais : allumé
   else if (hardConfig.typeLED==3) notifLed.color=c;
   else notifLed.fx=0;
   if (notifLed.fx==0) return;
@@ -264,10 +269,13 @@ void Led_out() {
     digitalWrite(LEDPIN,!configSys.LED);
     }
     break;
-    case 2 : // autres , relais
+    case 2 : // relais actif a l'etat haut
+    case 4 : // relais actif a l'etat bas
     {
+    // niveau ecrit avant de passer en sortie : pas de declenchement bref du relais au demarrage
+    digitalWrite(LEDPIN,niveauRelais(configSys.LED));
     pinMode(LEDPIN,OUTPUT);
-    digitalWrite(LEDPIN,configSys.LED);
+    digitalWrite(LEDPIN,niveauRelais(configSys.LED));
     }
     break;
     case 3 : // ring neopixel

@@ -207,8 +207,8 @@ const FXLED=N(["On","Flash","Respire","Arc en ciel","Cycle couleur","Cycle coule
 const MUSIC=["Aucune","Mission Impossible","Star Wars","Indiana Jones","The Pink Panther","The Addams Family","The Exorcist","The Simpsons","Tetris","Arkanoid","Super Mario","X-Files","Axel F","PacMan","Dambusters","Muppet Show","James Bond","Take On Me","A-Team","Top Gun",N("Les Schtroumpfs"),"The Sting","Looney Tunes","20th Century Fox",N("Le bon, la brute et le truand"),N("Retour vers le futur")];
 const URLS=N(["Aucune","Url Action 1","Url Action 2","Url Action 3"]);
 const BTN_ACT=N(["Aucune","Afficher / masquer les secondes","Afficher / masquer l'horloge","Luminosité mini / maxi / auto","Allumer / éteindre la LED","Historique des messages","Afficher / masquer le minuteur","Démarrer le minuteur","Url Action 1","Url Action 2","Url Action 3"]);
-const TYPELED=N(["Aucune","LED / veilleuse","Relais","Anneau / ruban Neopixel"]);
-const TYPEAUDIO=N(["Aucun","HP / Buzzer","Lecteur MP3 DFPlayer","Relais"]);
+const TYPELED=N(["Aucune","LED / veilleuse","Relais","Anneau / ruban Neopixel","Relais actif à l'état bas"]);
+const TYPEAUDIO=N(["Aucun","HP / Buzzer","Lecteur MP3 DFPlayer"]);
 const MATRICE=["Generic","FC16","Parola","ICStation"];
 const NTYPES=N([["0","Défilement"],["1","Info"],["2","Fixe"],["3","Pacman"],["4","Flèche"],["5","Roll"],["6","Effet personnalisé"],["7","Animation"]]);
 const FX=["PRINT","SCROLL_LEFT","SCROLL_UP_LEFT","SCROLL_DOWN_LEFT","SCROLL_UP","GROW_UP","SCAN_HORIZ","BLINDS","WIPE","SCAN_VERTX","SLICE","FADE","OPENING_CURSOR","NO_EFFECT","SPRITE","CLOSING","SCAN_VERT","WIPE_CURSOR","SCAN_HORIZX","DISSOLVE","MESH","OPENING","CLOSING_CURSOR","GROW_DOWN","SCROLL_DOWN","SCROLL_DOWN_RIGHT","SCROLL_UP_RIGHT","SCROLL_RIGHT","RANDOM"];
@@ -216,8 +216,8 @@ const ANIM=N(["Pacman","Flèche 1","Roll 1","Marcheur","Space invader","Chevron"
 const FLAGS=N([["N","Notifications"],["I","Important"],["F","Fix ou Info"],["Q","MQTT"],["J","Jeedom / HTTP"],["A","Avec animation"],["X","Avec effet"],["S","Système"],["D","Défaut"]]);
 const DAYS=N(["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"]); // ALDAY[1..7] = weekday() : 1 = dimanche
 
-/* effets LED disponibles selon la sortie ( 1 : LED , 2 : relais , 3 : neopixel ) */
-const nbFx=tl=>tl==1?3:tl==2?1:tl==3?7:0;
+/* effets LED disponibles selon la sortie ( 1 : LED , 2 et 4 : relais , 3 : neopixel ) */
+const nbFx=tl=>tl==1?3:(tl==2||tl==4)?1:tl==3?7:0;
 /* zones : libellé de la zone t ( 0 = horloge ) */
 const zoneName=(t,xl)=>ZONES[t+(!xl&&t>0?1:0)]||("Zone "+t);
 function zoneList(){const n=(S.XL?(+S.MAXZONEMSG)+1:+S.MAXZONEMSG),r=[];for(let t=0;t<=n;t++)r.push([S.PERSO&&S.ZP?S.ZP[t]:t,zoneName(t,S.XL)]);return r}

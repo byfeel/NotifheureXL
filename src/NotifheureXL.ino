@@ -85,8 +85,8 @@ const char* www_username = "admin";
 //************ PAS NECESSAIRE DE MODIFIER ********
 //************ Configuration dans SETUP **********
 //************************************************
-#define LED_OUT 0  // 0 aucune , 1 Led interne , 2 relais ,3 Ring neopixel ,4 Digital output
-#define AUDIO_OUT 0 // 0 aucun , 1 buzzer , 2 MP3player , 3 autres ( sortie relais ou digital)
+#define LED_OUT 0  // 0 aucune , 1 Led interne , 2 relais , 3 Ring neopixel , 4 relais actif a l'etat bas
+#define AUDIO_OUT 0 // 0 aucun , 1 buzzer , 2 MP3player
 #define BOUTON1 false
 #define BOUTON2 false
 // ********** DHT ***************
@@ -608,6 +608,8 @@ String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false);
 // sorties.ino
 void audio(char action='P');
 void cmdLED(bool val,int intLED=configSys.LEDINT,byte C=configSys.color);
+bool sortieRelais();
+bool niveauRelais(bool actif);
 void fxLED(byte c=configSys.fxcolor, bool blocking=false);
 // affichage.ino
 void displayNotif(String Msg,uint8_t NZO=zoneMsg,byte type=0,textPosition_t pos=PA_LEFT, uint16_t S=configSys.scrollSpeed ,uint16_t P=configSys.pauseTime , byte fi=1,byte fo=1,char flag='D',byte An=0,int cycle=1,uint8_t lumNotif=configSys.intensity);

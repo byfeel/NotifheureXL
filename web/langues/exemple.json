@@ -360,6 +360,7 @@
     "Démarrer le minuteur": "Start the timer",
     "Relais": "Relay",
     "Anneau / ruban Neopixel": "Neopixel ring / strip",
+    "Relais actif à l'état bas": "Relay, active low",
     "Aucun": "None",
     "HP / Buzzer": "Speaker / Buzzer",
     "Lecteur MP3 DFPlayer": "DFPlayer MP3 player",
