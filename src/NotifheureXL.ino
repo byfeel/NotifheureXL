@@ -445,6 +445,9 @@ bool otaReboot = false;   // fin de mise a jour OTA : redemarrage a faire
 
 // boutons
 byte clic=0;
+// dernier clic de chaque bouton ( page Infos ) : nombre de clics ( negatif = appui long ) et heure
+int btnLastClic[2]={0,0};
+time_t btnLastAt[2]={0,0};
 //MP3
 int totalMP3=0;
 int nMP3_1=0;
@@ -1088,6 +1091,8 @@ void loop() {
       bouton1->Update();
       // Sauvegarde de la valeur dans la variable click
      if (bouton1->clicks != 0) {
+       btnLastClic[0]=bouton1->clicks;
+       btnLastAt[0]=now();
        clic = bouton1->clicks;
         if (configSys.DEBUG) Serial.println("Valeur bouton 1 ="+String(configSys.btn1)+" , Valeur du clic ="+String(clic));
      BoutonAction(1,clic);
@@ -1099,6 +1104,8 @@ void loop() {
       bouton2->Update();
       // Sauvegarde de la valeur dans la variable click
      if (bouton2->clicks != 0) {
+       btnLastClic[1]=bouton2->clicks;
+       btnLastAt[1]=now();
        clic = bouton2->clicks;
         if (configSys.DEBUG) Serial.println("Valeur bouton 2 ="+String(configSys.btn2)+" , Valeur du clic ="+String(clic));
      BoutonAction(2,clic);

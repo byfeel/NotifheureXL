@@ -186,6 +186,10 @@ function formats(){
 const dt=e=>e?fS.format(new Date(e*1000)):"-";
 function dur(s){s=Math.max(0,s|0);const d=s/86400|0,h=s%86400/3600|0,m=s%3600/60|0;return (d?d+" "+T("j")+" ":"")+(d||h?h+" h ":"")+m+" min"}
 const dot=(c,t)=>'<span class="dot '+c+'"></span>'+t;
+// dernier clic d'un bouton ( page Infos ) : BTNLAST = [ [ clics , heure ] , ... ] , clics negatif = appui long
+function btnLast(i){const b=(S.BTNLAST||[])[i];if(!b||!b[1])return T("Aucun clic depuis le démarrage");
+  const c=b[0]<0?T("Appui long"):b[0]==1?T("Simple clic"):b[0]==2?T("Double clic"):b[0]==3?T("Triple clic"):T("{0} clics",b[0]);
+  return T("Dernier : {0} à {1}",c,fT.format(new Date(b[1]*1000)))}
 const onoff=b=>b?dot("ok",T("Activé")):dot("",T("Désactivé"));
 
 /* ---------- listes ( reprises de l'interface d'origine ) ----------
@@ -490,7 +494,7 @@ P["infos"]={nav:N("Infos"),html:()=>{
   ${r(T("Mode XL"),onoff(S.XL))}${r(T("Nombre total de zones"),S.TOTALZONE)}${r(T("Zones supplémentaires"),S.MAXZONEMSG)}${r(T("Numéros des zones"),z)}</section>
   <section class="c"><h2>${T("Options")}</h2>
   ${r(T("Photocellule"),S.PHOTOCELL?dot("ok",T("Présente")):dot("",T("Absente")))}${r(T("Capteur"),S.DHT?dot("ok",esc(S.DHTMODEL)):dot("",T("Absent")))}
-  ${r(T("Bouton 1"),S.BTN1?dot("ok",T("Présent")):dot("",T("Absent")))}${r(T("Bouton 2"),S.BTN2?dot("ok",T("Présent")):dot("",T("Absent")))}
+  ${r(T("Bouton 1"),S.BTN1?dot("ok",T("Présent"))+'<br><span class="hint" id="bl0">'+btnLast(0)+"</span>":dot("",T("Absent")))}${r(T("Bouton 2"),S.BTN2?dot("ok",T("Présent"))+'<br><span class="hint" id="bl1">'+btnLast(1)+"</span>":dot("",T("Absent")))}
   ${r(T("Sortie visuelle"),esc(T(TYPELED[S.TYPELED]||"-")))}${r(T("Sortie son"),esc(T(TYPEAUDIO[S.TYPEAUDIO]||"-")))}
   ${r(T("Liaison domotique"),onoff(S.BOX))}
   ${S.BOX?`<details><summary>${T("URLs enregistrées ( requêtes {0} )",S.POST?"POST":"GET")}</summary>
@@ -512,7 +516,9 @@ init(){
   $("bm").onclick=searchMdns;
   $("majon").onchange=e=>{maj.set(e.target.checked?{}:{off:true});majAffiche();majVerif()};
   if($("bha"))$("bha").onclick=async()=>{try{toast(T(await getT("/Config?mqttconfig=1")))}catch(e){toast(T("Erreur"))}};
-}};
+},
+update(){for(const i of [0,1])if($("bl"+i))$("bl"+i).textContent=btnLast(i)}
+};
 async function searchMdns(){
   const x=$("xtra");x.style.display="";x.innerHTML='<h2>'+T("Notifheure du réseau")+'</h2><p class="mu">'+T("Recherche en cours, patientez...")+'</p>';x.scrollIntoView({behavior:"smooth"});
   try{

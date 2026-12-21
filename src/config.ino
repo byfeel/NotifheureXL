@@ -481,6 +481,15 @@ String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
   docConfig["NETCODE"]=netcode;
   docConfig["NETOK"]=netOK;
   docConfig["NTPOK"]=ntpOK;
+  // dernier clic des boutons : [ nombre de clics ( negatif = appui long ) , heure ( 0 = aucun ) ]
+  if (forWeb) {
+    JsonArray btnLast = docConfig.createNestedArray("BTNLAST");
+    for (int i=0;i<2;i++) {
+      JsonArray b = btnLast.createNestedArray();
+      b.add(btnLastClic[i]);
+      b.add((uint32_t)btnLastAt[i]);
+    }
+  }
   docConfig["TYPEMATRICE"]=String(hardConfig.matType);
   docConfig["CABLAGE"]=hardConfig.cablage;
   docConfig["SECURE"]=hardConfig.adminPass[0]!=0;   // mot de passe defini ( jamais sa valeur )
