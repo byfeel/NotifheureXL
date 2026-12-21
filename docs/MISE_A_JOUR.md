@@ -420,7 +420,7 @@ Les fichiers `.ino` sont réunis en un seul programme à la compilation, `Notifh
    git push origin 2.1.0
    ```
 
-GitHub Actions ( `.github/workflows/release.yml` ) compile alors les deux cartes et publie la release avec ses fichiers, en 5 minutes environ. Si le tag ne correspond pas à `_VERSION`, ou si le texte manque, rien n'est publié : l'onglet **Actions** du dépôt indique pourquoi.
+GitHub Actions ( `.github/workflows/release.yml` ) compile alors les deux cartes et publie la release avec ses fichiers, en 5 minutes environ. Chaque push sur `master` est aussi compilé, sans rien publier : une erreur de compilation apparaît dans l'onglet **Actions**. Si le tag ne correspond pas à `_VERSION`, ou si le texte manque, rien n'est publié : l'onglet **Actions** du dépôt indique pourquoi.
 
 ### Produire les fichiers sur son ordinateur
 
