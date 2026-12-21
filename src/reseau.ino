@@ -93,6 +93,8 @@ return ReponseMdns;
 
 // Fonction serveur
 // ************** OTA
+static bool otaFS=false;        // envoi du systeme de fichiers en cours
+static unsigned int otaPct=0;   // progression ( % ) pour le journal en cas d'erreur
 void Ota(String hostname) {
   //******* OTA ***************
 // Port defaults to 8266
@@ -106,6 +108,8 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
 
   ArduinoOTA.onStart([]() {
         String type;
+        otaPct=0;
+        otaFS = ArduinoOTA.getCommand() != U_FLASH;
         if (ArduinoOTA.getCommand() == U_FLASH) type = "sketch";
           else  type = "FS";
           if ((type)=="FS") LittleFS.end();   // NOTE: demontage disque FS pour mise a jour over the Air
@@ -124,6 +128,7 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
      otaReboot=true;     // redemarrage propre dans loop ( platformRestart )
   });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+    otaPct = total ? progress / (total / 100) : 0;
 
     if (hardConfig.zoneTime <5) sprintf(Notification[1].Notif,"Up %u%%", (progress / (total / 100)));
     else sprintf(Notification[1].Notif,"Upload  %u%%", (progress / (total / 100)));
@@ -131,6 +136,9 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
   });
   ArduinoOTA.onError([](ota_error_t error) {
       if (error==OTA_AUTH_ERROR) return;   // mauvais mot de passe : rien n'a commencé , ne pas redemarrer
+      // journal : 1 debut , 2 connexion , 3 reception ( donnees en retard ) , 4 fin ( fichier incomplet ou abimé )
+      // ( pas pendant l'envoi du systeme de fichiers : LittleFS est demonté )
+      if (!otaFS) bootLog("OTA erreur "+String((int)error)+" a "+String(otaPct)+"%");
       P.print("ER ...");
       delay(500);
       rebootNow("reseau",__LINE__);
@@ -138,6 +146,11 @@ ArduinoOTA.setHostname((const char *)hostname.c_str());
    //if (config.DEBUG) Serial.printf("Error[%u]: ", error);
   });
   ArduinoOTA.setRebootOnSuccess(false);   // redemarrage fait par platformRestart
+#if defined(ESP32)
+  // attente des donnees : 1 s par defaut , trop court ( un paquet wifi perdu suffit a faire echouer l'envoi
+  // vers 60-70 % ) - 10 s comme espota.py cote ordinateur ( reglage absent sur ESP8266 )
+  ArduinoOTA.setTimeout(10000);
+#endif
   ArduinoOTA.begin();
 }
 //******* FIN OTA ***************
