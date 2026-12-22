@@ -475,6 +475,12 @@ struct sNotif {
 sNotif Notification[MAX];
 byte tab_notif=1;
 sNotif fxNotif;
+// File d'attente : messages reçus pendant l'affichage d'une zone (le texte en cours ne doit pas être modifié)
+#define NOTIF_FILE 6
+sNotif notifTmp;
+sNotif notifFile[NOTIF_FILE];
+byte notifFileZone[NOTIF_FILE];
+byte notifFileNb=0;
 
 //variable notif
 int Nz,Sc,Pa,Cyc;
@@ -1138,6 +1144,8 @@ P.displayAnimate();
    if (!hardConfig.XL || i!=zoneXL_H ) {
   // debut traitement zone libre
    if (P.getZoneStatus(i)) {
+      // zone libre : charge le message suivant de la file s'il y en a un
+      if (!Notification[i].Alert) depilerNotif(i);
       if (!Notification[i].Alert)
         {
            if (i==zoneTime) {

@@ -61,6 +61,39 @@ void utf8Ascii(char* s)
   *cp = '\0';   // terminate the new string
 }
 
+// La zone a-t-elle un message en attente dans la file ?
+bool notifFileZonePresente(byte zone) {
+  for (byte k=0;k<notifFileNb;k++) if (notifFileZone[k]==zone) return true;
+  return false;
+}
+
+// Met notifTmp en file d'attente pour la zone
+void enfilerNotif(byte zone) {
+  if (notifFileNb>=NOTIF_FILE) {
+    DBG("File notifications pleine : message ignore");
+    return;
+  }
+  notifFile[notifFileNb]=notifTmp;
+  notifFileZone[notifFileNb]=zone;
+  notifFileNb++;
+}
+
+// Copie le plus ancien message en attente de la zone dans la zone active
+void depilerNotif(byte zone) {
+  for (byte k=0;k<notifFileNb;k++) {
+    if (notifFileZone[k]==zone) {
+      Notification[zone]=notifFile[k];
+      Notification[zone].Alert=true;
+      for (byte j=k;j<notifFileNb-1;j++) {
+        notifFile[j]=notifFile[j+1];
+        notifFileZone[j]=notifFileZone[j+1];
+      }
+      notifFileNb--;
+      return;
+    }
+  }
+}
+
 void displayNotif(String Msg,uint8_t NZO,byte type,textPosition_t pos, uint16_t S ,uint16_t P , byte fi,byte fo,char flag,byte An,int cycle,uint8_t lumNotif) {
   if (configSys.DEBUG) {
       DBG("**********************");
@@ -94,19 +127,23 @@ void displayNotif(String Msg,uint8_t NZO,byte type,textPosition_t pos, uint16_t 
  }
  if (checkFlag(flag)) addHisto(Msg,NZO,flag);
  //construction notif
+ // zone occupee (texte en cours, zone pas encore chargee, ou message deja en file) : on passe par la file
+ bool occupee = Notification[NZO].Alert || !::P.getZoneStatus(NZO) || notifFileZonePresente(NZO);
+ notifTmp = Notification[NZO];
+ sNotif &cible = occupee ? notifTmp : Notification[NZO];
  //transfert message
- Msg.toCharArray( Notification[NZO].Notif,BUF_SIZE);
- utf8Ascii(Notification[NZO].Notif);
-  Notification[NZO].Alert=true;
-  Notification[NZO].type=type;
-  Notification[NZO].pos=pos;
-  Notification[NZO].speed=S;
-  Notification[NZO].pause=P;
-  Notification[NZO].fxIn=fi;
-  Notification[NZO].fxOut=fo;
- // Notification[NZO].intensity=LuN;
-    Notification[NZO].intensity=lumNotif;
-  Notification[NZO].cycle=cycle;
+ Msg.toCharArray( cible.Notif,BUF_SIZE);
+ utf8Ascii(cible.Notif);
+  cible.Alert=true;
+  cible.type=type;
+  cible.pos=pos;
+  cible.speed=S;
+  cible.pause=P;
+  cible.fxIn=fi;
+  cible.fxOut=fo;
+ // cible.intensity=LuN;
+    cible.intensity=lumNotif;
+  cible.cycle=cycle;
 
   //if (configSys.typeLED>0 && notifLED>0) fxLED(1,notifLED);
   if (hardConfig.typeLED>0 && notifLed.fx>0 ) {nzofx=NZO;fxLED(notifLed.color);}
@@ -119,90 +156,91 @@ void displayNotif(String Msg,uint8_t NZO,byte type,textPosition_t pos, uint16_t 
   switch (type) {
     case 0: // type message scroll
     DBG("mode scroll");
-     Notification[NZO].fxIn=1;
-     Notification[NZO].fxOut=1;
+     cible.fxIn=1;
+     cible.fxOut=1;
      break;
     case 1: // type info
     DBG("mode info");
-    //Notification[NZO].speed=40;
-    if (P<1000) Notification[NZO].pause=1000;
-    Notification[NZO].pos=PA_CENTER;
-    Notification[NZO].fxIn=24;
-    Notification[NZO].fxOut=4;
+    //cible.speed=40;
+    if (P<1000) cible.pause=1000;
+    cible.pos=PA_CENTER;
+    cible.fxIn=24;
+    cible.fxOut=4;
     break;
     case 2: // type fix
     DBG("mode fix");
-    //Notification[NZO].speed=40;
-    Notification[NZO].pause=0;
-    Notification[NZO].pos=PA_CENTER;
-    Notification[NZO].fxIn=0;
-    Notification[NZO].fxOut=13;
+    //cible.speed=40;
+    cible.pause=0;
+    cible.pos=PA_CENTER;
+    cible.fxIn=0;
+    cible.fxOut=13;
     break;
     case 3: // animation Pac
     DBG("Animation pac man");
-    Notification[NZO].speed=round((24/ZWP[NZO])*5+15);
-    //Notification[NZO].pause=0;
-    Notification[NZO].pos=PA_LEFT;
-    Notification[NZO].fxIn=14;
-    Notification[NZO].fxOut=14;
-    Notification[NZO].AnIn=0;
-    Notification[NZO].AnOut=13;
+    cible.speed=round((24/ZWP[NZO])*5+15);
+    //cible.pause=0;
+    cible.pos=PA_LEFT;
+    cible.fxIn=14;
+    cible.fxOut=14;
+    cible.AnIn=0;
+    cible.AnOut=13;
     break;
     case 4: // animation Pac
     DBG("Animation fleche");
     //P.setSpriteData(heart, W_HEART, F_HEART,heart, W_HEART, F_HEART);
-    //Notification[NZO].speed=40;
-    //Notification[NZO].pause=0;
-    Notification[NZO].pos=PA_LEFT;
-    Notification[NZO].fxIn=14;
-    Notification[NZO].fxOut=14;
-    Notification[NZO].AnIn=1;
-    Notification[NZO].AnOut=14;
+    //cible.speed=40;
+    //cible.pause=0;
+    cible.pos=PA_LEFT;
+    cible.fxIn=14;
+    cible.fxOut=14;
+    cible.AnIn=1;
+    cible.AnOut=14;
     break;
     case 5: // animation Pac
     DBG("Animation roll");
 
-    //Notification[NZO].speed=60;
-    //Notification[NZO].pause=0;
-    Notification[NZO].pos=PA_LEFT;
-    Notification[NZO].fxIn=14;
-    Notification[NZO].fxOut=14;
-    Notification[NZO].AnIn=2;
-    Notification[NZO].AnOut=15;
+    //cible.speed=60;
+    //cible.pause=0;
+    cible.pos=PA_LEFT;
+    cible.fxIn=14;
+    cible.fxOut=14;
+    cible.AnIn=2;
+    cible.AnOut=15;
     break;
     case 6: // fx perso
     DBG("fx perso");
-    if (Notification[NZO].fxIn==10) Notification[NZO].speed=10;
-    if (Notification[NZO].fxIn==11) Notification[NZO].speed=60;
-    if (P<1000) Notification[NZO].pause=1000;  // minimum 1s pour voir les effets
-    //Notification[NZO].pos=PA_CENTER;
+    if (cible.fxIn==10) cible.speed=10;
+    if (cible.fxIn==11) cible.speed=60;
+    if (P<1000) cible.pause=1000;  // minimum 1s pour voir les effets
+    //cible.pos=PA_CENTER;
     break;
     case 7: // fx perso
     DBG("animation perso");
-    Notification[NZO].pos=PA_LEFT;
-    Notification[NZO].fxIn=14;
-    Notification[NZO].fxOut=14;
-    Notification[NZO].AnIn=An;
-    Notification[NZO].AnOut=An;
+    cible.pos=PA_LEFT;
+    cible.fxIn=14;
+    cible.fxOut=14;
+    cible.AnIn=An;
+    cible.AnOut=An;
     break;
     case 9 : // type infoSys
     DBG("mode infoSys");
-    Notification[NZO].speed=30;
-    Notification[NZO].pause=1000;
-    Notification[NZO].pos=PA_CENTER;
-    Notification[NZO].fxIn=24;
-    Notification[NZO].fxOut=4;
+    cible.speed=30;
+    cible.pause=1000;
+    cible.pos=PA_CENTER;
+    cible.fxIn=24;
+    cible.fxOut=4;
     break;
     case 10 : // affichage DHT
     DBG("mode Print dHT");
-    Notification[NZO].speed=20;
-    Notification[NZO].pause=3000;
-    Notification[NZO].pos=PA_CENTER;
-    Notification[NZO].fxIn=24;
-    Notification[NZO].fxOut=15;
+    cible.speed=20;
+    cible.pause=3000;
+    cible.pos=PA_CENTER;
+    cible.fxIn=24;
+    cible.fxOut=15;
     break;
   }
 
+  if (occupee) enfilerNotif(NZO);
 }  // fin displaynotif
 
 //lecture historique
