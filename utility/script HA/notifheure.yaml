@@ -3,52 +3,33 @@
 # homeassistant:
 #   packages: !include_dir_named packages
 #
-# Prérequis : Notifheure XL 2.0 ou plus , Home Assistant 2025.10 ou plus , intégration MQTT configurée
+# Les Notifheure sont trouvés tout seuls : chacun crée son entité notify.notifheure_<nom>.
+# Rien a modifier ici quand vous en ajoutez un , sauf "defaut" dans le script si besoin.
 #
-# Ajouter un Notifheure :
-#   1. une entité dans "mqtt: notify:" ( sujets dans la page Infos du Notifheure , Détails MQTT )
-#   2. son nom dans "connus" et dans les choix du champ "target"
+# Prérequis :
+#   - Notifheure XL avec l'annonce de l'entité notify ( version suivant la 2.1.1 ) ,
+#     MQTT et "Home Assistant : découverte automatique" activés dans ses réglages
+#   - Home Assistant 2025.10 ou plus , intégration MQTT configurée
 #
 # Depuis Home Assistant 2026.10 , l'action mqtt.publish est réservée aux administrateurs :
-# le script passe par des entités notify , utilisables par tous les membres de la maison.
+# le script passe par ces entités notify , utilisables par tous les membres de la maison.
+#
+# Notifheure en 2.0.0 a 2.1.1 : déclarez l'entité a la main , a retirer après la mise a jour
+# ( sujets dans la page Infos du Notifheure , Détails MQTT ) :
+# mqtt:
+#   notify:
+#     - name: "Notifheure salon"
+#       unique_id: notifheure_a1b2c3_message      # identifiant du Notifheure
+#       default_entity_id: notify.notifheure_salon
+#       command_topic: byfeel/NotifheureXL/a1b2c3/salon/message
+#       availability_topic: byfeel/NotifheureXL/a1b2c3/salon/availability
+#       command_template: >-
+#         {{ value if value.startswith('{"msg":') else {"msg": value} | to_json }}
 ############################################
 ############ Notifheure ####################
 ############################################
-
-# Une entité par Notifheure. Elle accepte un texte simple ou le JSON préparé par le script :
-#   action: notify.send_message
-#   target: { entity_id: notify.notifheure_salon }
-#   data: { message: "Bonjour" }
-mqtt:
-  notify:
-    - name: "Notifheure bureau"
-      unique_id: notifheure_46fd32_message
-      default_entity_id: notify.notifheure_bureau
-      command_topic: byfeel/NotifheureXL/46fd32/bureau/message
-      availability_topic: byfeel/NotifheureXL/46fd32/bureau/availability
-      command_template: &notifheure_payload >-
-        {{ value if value.startswith('{"msg":') else {"msg": value} | to_json }}
-      qos: 1
-      icon: mdi:message-text-clock
-    - name: "Notifheure salon"
-      unique_id: notifheure_226a33_message
-      default_entity_id: notify.notifheure_salon
-      command_topic: byfeel/NotifheureXL/226a33/salon/message
-      availability_topic: byfeel/NotifheureXL/226a33/salon/availability
-      command_template: *notifheure_payload
-      qos: 1
-      icon: mdi:message-text-clock
-    - name: "Notifheure matt"
-      unique_id: notifheure_680c34_message
-      default_entity_id: notify.notifheure_matt
-      command_topic: byfeel/NotifheureXL/680c34/matt/message
-      availability_topic: byfeel/NotifheureXL/680c34/matt/availability
-      command_template: *notifheure_payload
-      qos: 1
-      icon: mdi:message-text-clock
-
 script:
-  # Envoie une notification a un ou plusieurs Notifheure ( bureau si target est absent ou inconnu )
+  # Envoie une notification a un ou plusieurs Notifheure ( "defaut" si target est absent ou inconnu )
   notify_notifheure:
     alias: "Notification Notifheure"
     description: "Affiche un message sur un ou plusieurs Notifheure"
@@ -65,16 +46,14 @@ script:
           text:
       target:
         name: Notifheure
-        description: "Un ou plusieurs Notifheure , bureau par défaut"
+        description: "Un ou plusieurs Notifheure : entité , nom ( salon ) ou tous. Bureau par défaut"
         example: "salon"
         selector:
-          select:
+          entity:
             multiple: true
-            options:
-              - bureau
-              - salon
-              - matt
-              - tous
+            filter:
+              - integration: mqtt
+                domain: notify
       type:
         name: Type d'affichage
         description: "Défilement par défaut. Un texte trop long défile toujours"
@@ -177,13 +156,19 @@ script:
         selector:
           text:
     variables:
-      connus: [bureau, salon, matt]
+      defaut: notify.notifheure_bureau   # si target est absent ou inconnu
       demandes: >-
         {% set t = target | default('', true) %}
         {{ (t.split(',') if t is string else t) | map('trim') | map('lower') | list }}
       cibles: >-
-        {% set choix = connus if 'tous' in demandes else connus | select('in', demandes) | list %}
-        {{ (choix or ['bureau']) | map('regex_replace', '^', 'notify.notifheure_') | list }}
+        {% set connus = states.notify | map(attribute='entity_id') | list %}
+        {% if 'tous' in demandes %}
+          {% set choix = connus | select('match', 'notify\.notifheure_') | list %}
+        {% else %}
+          {% set noms = demandes | map('regex_replace', '^(?!notify\.)', 'notify.notifheure_') | list %}
+          {% set choix = connus | select('in', noms) | list %}
+        {% endif %}
+        {{ choix or [defaut] }}
     sequence:
       - action: notify.send_message
         target:
