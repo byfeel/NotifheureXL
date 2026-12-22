@@ -461,7 +461,6 @@ String createJson(sConfigSys  &config,bool flagCreate,bool forWeb) {
   docConfig["TOPIC"]=topicName+TOPIC_NOTIF;
   docConfig["TOPICSTATE"]=topicName+TOPIC_STATE;
   docConfig["TOPICOPT"]=topicName+TOPIC_OPTIONS;
-  docConfig["TOPICCFG"]=topicName+TOPIC_CONFIG;
   docConfig["TEMPOBROKER"]=config.tempobroker;
   docConfig["STATEBROKER"]=statebroker;
   docConfig["PREFIXHA"]=config.prefixdiscovery;

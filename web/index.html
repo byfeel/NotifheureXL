@@ -275,6 +275,7 @@ P[""]={nav:N("Accueil"),html:()=>`
   <div class="row" style="margin-top:8px"><span>${T("Modèle")}</span><span id="model"></span></div>
   <div class="row"><span>${T("État")}</span><span id="hstat"></span></div>
 </section>
+${S.SECURE?"":'<section class="c"><h2>'+T("Sécurité")+'</h2><p><b>'+T("Aucun mot de passe défini : n'importe qui sur le réseau peut modifier ce Notifheure.")+'</b> <a href="#/config">'+T("Définir un mot de passe")+'</a></p></section>'}
 <section class="c"><h2>${T("Connexion")}</h2>
   <div class="row"><span>WiFi</span><span id="wifi"></span></div>
   <div class="row"><span>${T("Adresse IP")}</span><span id="ip"></span></div>
@@ -519,7 +520,6 @@ P["infos"]={nav:N("Infos"),html:()=>{
     <p><b>${T("Notification")}</b> : <code>${esc(S.TOPIC)}</code><br><span class=mu>{"msg":"Hello World","opt":"pause=0;nzo=1"}</span></p>
     <p><b>${T("Options")}</b> : <code>${esc(S.TOPICOPT)}</code><br><span class=mu>{"SEC":true}</span></p>
     <p><b>${T("États")}</b> : <code>${esc(S.TOPICSTATE)}</code></p>
-    <p><b>${T("Configuration")}</b> : <code>${esc(S.TOPICCFG)}</code><br><span class=mu>{"name":"veranda"}</span></p>
     <p><b>Home Assistant</b> : ${T("préfixe")} <code>${esc(S.PREFIXHA)}</code> · ${S.HA?T("découverte activée"):T("découverte désactivée")}</p>
     <div class="btns"><button class="sec" id="bha">${T("Forcer la synchro HA")}</button></div></details>`:""}
   </section>
@@ -618,7 +618,7 @@ init(){
   $("fc").onchange=vis;vis();
   document.querySelectorAll("[data-json]").forEach(e=>e.oninput=()=>{let ok=true;try{JSON.parse(e.value||"{}")}catch(x){ok=false}e.setCustomValidity(ok?"":T("JSON invalide"))});
   $("bct").onclick=async()=>{try{toast(T(await getT("/Config?checktime=1")))}catch(e){toast(T("Erreur"))}};
-  $("brb").onclick=async()=>{if(!confirm(T("Redémarrer le Notifheure ?")))return;try{await getT("/Config?reboot=true")}catch(e){if(/refusé/.test(e.message)){toast(T(e.message));return}}waitReboot()};
+  $("brb").onclick=()=>{if(confirm(T("Redémarrer le Notifheure ?")))sendConfig({reboot:"true"},true)};
   const pwd=async v=>{const r=await sendConfig({adminpass:v},true);if(r&&!/erreur/i.test(r))setPw(v)};
   $("bpw").onclick=()=>{const a=$("pw1").value,b=$("pw2").value;
     if(!/^[!-~]{4,20}$/.test(a)){toast(T("4 à 20 caractères, sans espace ni accent"),4000);return}

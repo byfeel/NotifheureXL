@@ -32,6 +32,22 @@ bool setAdminPass(const String &value) {
 
 void handleConfig() {
   if (!webAuth()) return;
+  // reinitialisations et redemarrage : formulaire POST uniquement ( jamais par un lien ou une image ) ,
+  // reinitialisations : mot de passe défini et confirmation ( confirme=<nom de l'action> )
+  static const char* const reservees[]={"wifireset","allreset","setupreset"};
+  for (int i=0;i<server.args();i++) {
+    String k=server.argName(i);
+    k.toLowerCase();
+    if (server.arg(i)!="true") continue;
+    bool reinit=false;
+    for (const char* r : reservees) if (k==r) reinit=true;
+    if (!reinit && k!="reboot") continue;
+    if (server.method()!=HTTP_POST) { server.send(405,"text/plain","Action reservee au formulaire ( POST )"); return; }
+    if (reinit) {
+      if (hardConfig.adminPass[0]==0) { server.send(403,"text/plain","Definissez d'abord un mot de passe"); return; }
+      if (server.arg("confirme")!=k) { server.send(400,"text/plain","Confirmation requise : confirme="+k); return; }
+    }
+  }
   String rep="Aucune modification";
   String info,key,value;
   bool reboot=false,rst=false;
@@ -44,7 +60,7 @@ void handleConfig() {
     arg=server.args();
         for (int i = 0; i < arg; i++) {
               key=server.argName(i);
-              if (key=="plain") continue;
+              if (key=="plain" || key=="confirme") continue;
               key.toLowerCase();
               value=server.arg(i);
               if (key=="adminpass") {    // traité a part : jamais affiché en debug

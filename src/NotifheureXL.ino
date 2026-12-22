@@ -138,7 +138,6 @@ const char* www_username = "admin";
 #define PORT_BROKER 1883
 #define TOPIC_NOTIF "/message"
 #define TOPIC_OPTIONS "/options"
-#define TOPIC_CONFIG "/config"
 #define TOPIC_STATE "/state"
 #define TOPIC_REGLAGES "/reglages"   // reglages non secrets , retenu , lecture seule
 #define TEMPO_BROKER 120  // 120 secondes pour mise à jour états auto

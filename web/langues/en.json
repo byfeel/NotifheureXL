@@ -431,6 +431,8 @@
     "Choisir un fichier": "Choose a file",
     "Aucun fichier choisi": "No file chosen",
     "Redémarrage du Notifheure...": "Restarting the Notifheure...",
-    "Format 12 h ( AM / PM )": "12-hour clock ( AM / PM )"
+    "Format 12 h ( AM / PM )": "12-hour clock ( AM / PM )",
+    "Aucun mot de passe défini : n'importe qui sur le réseau peut modifier ce Notifheure.": "No password set: anyone on the network can change this Notifheure.",
+    "Définir un mot de passe": "Set a password"
   }
 }

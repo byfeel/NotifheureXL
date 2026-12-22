@@ -183,7 +183,7 @@ http://192.168.1.50/Options?TIMEREV=07:15
 | `CR`, `MINUTEUR`, `CRSTOP` | minuteur affiché, secondes restantes, en pause |
 | `REV`, `TIMEREV`, `ALDAY` | alarme active, heure, jours |
 | `BROKER`, `STATEBROKER` | MQTT activé, connecté |
-| `TOPIC`, `TOPICOPT`, `TOPICCFG`, `TOPICSTATE` | sujets MQTT de ce Notifheure |
+| `TOPIC`, `TOPICOPT`, `TOPICSTATE` | sujets MQTT de ce Notifheure |
 | `SECURE` | un mot de passe est défini |
 
 `TEMP` et `HUM` valent 0 quand `DHT` est à `false` : vérifiez `DHT` avant de les utiliser. Le mot de passe MQTT est masqué et celui du Notifheure n'apparaît jamais.
@@ -300,14 +300,16 @@ Pour `maxdisplay`, `zonetime`, `maxzonemsg`, `xl`, `perso` et `zp`, préférez l
 
 | Paramètre | Effet |
 |---|---|
-| `reboot=true` | redémarre |
+| `reboot=true` | redémarre. **POST seulement** |
 | `checktime=1` | synchronise l'heure |
 | `mqttconfig=1` | renvoie les entités à Home Assistant, et supprime celles qui n'existent plus |
 | `purge=true` | efface l'historique |
 | `adminpass=...` | définit le mot de passe (4 à 20 caractères, sans espace ni accent) et redémarre. Vide = supprime. **Par HTTP seulement** |
-| `setupreset=true` | ⚠️ remet l'onglet Matériel à zéro, **mot de passe compris** |
-| `wifireset=true` | ⚠️ oublie le WiFi : il faudra refaire la connexion sur place |
-| `allreset=true` | ⚠️ oublie le WiFi et remet l'onglet Matériel à zéro, mot de passe compris |
+| `setupreset=true` | ⚠️ remet l'onglet Matériel à zéro, **mot de passe compris**. **POST seulement**, avec `confirme=setupreset` et un mot de passe défini |
+| `wifireset=true` | ⚠️ oublie le WiFi : il faudra refaire la connexion sur place. **POST seulement**, avec `confirme=wifireset` et un mot de passe défini |
+| `allreset=true` | ⚠️ oublie le WiFi et remet l'onglet Matériel à zéro, mot de passe compris. **POST seulement**, avec `confirme=allreset` et un mot de passe défini |
+
+Les remises à zéro ne se font **jamais par MQTT**. Si vous avez oublié le mot de passe, la seule solution est le câble USB (réinstallation complète).
 
 ---
 
@@ -334,7 +336,6 @@ Les sujets ont la forme `byfeel/NotifheureXL/<identifiant>/<nom>/...`. Les vôtr
 |---|---|---|
 | `.../message` | vers le Notifheure | une notification |
 | `.../options` | vers le Notifheure | les mêmes options que `/Options` |
-| `.../config` | vers le Notifheure | les mêmes réglages que `/Config`, sauf `adminpass` |
 | `.../state` | du Notifheure | l'état, publié régulièrement et à chaque changement |
 | `.../availability` | du Notifheure | `online` ou `offline` |
 | `.../btn1`, `.../btn2` | du Notifheure | `1`, `2` ou `3` : simple, double ou triple clic |
@@ -361,7 +362,7 @@ Seule différence avec HTTP : `LEDINT` va de **0 à 255** par MQTT, comme dans H
 {"temperature":21.44,"humidity":48.60,"rssi":-57,"up":"0d 1h 20m 5s","boot":"2026-12-19T09:37:32+00:00","ip":"192.168.1.50","sec":true,"hor":true,"lum":false}
 ```
 
-> ⚠️ **Le mot de passe du Notifheure ne protège pas MQTT.** Toute personne qui a accès à votre serveur MQTT peut envoyer des réglages sur `.../config`, y compris une remise à zéro. Protégez votre serveur MQTT par un utilisateur et un mot de passe.
+> ⚠️ **Les réglages et les remises à zéro ne passent plus par MQTT.** Ils se font seulement par `/Config` (formulaire POST, avec le mot de passe si vous en avez défini un) ou par le câble USB. Protégez quand même votre serveur MQTT par un utilisateur et un mot de passe : les options et les notifications passent par MQTT.
 
 ---
 

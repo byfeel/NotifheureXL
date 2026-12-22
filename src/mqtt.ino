@@ -201,27 +201,7 @@ else if (t==topicName+TOPIC_OPTIONS) {
       if (upOpt>0) updateOptions();
      
 }
-else if (t==topicName+TOPIC_CONFIG) {
-
-  JsonObject root = docMqtt.as<JsonObject>();
-  for (JsonPair kv : root) {
-      key=kv.key().c_str();
-      key.toLowerCase();
-      val=kv.value().as<String>();
-      setConfig(key,val);
-      if (configSys.DEBUG) Serial.println("Config: clé="+key+" - val="+String(val));
-  }
-      if (upCfg>0) {
-        bool reboot=false,rst=false;
-        DBG(commitConfig(reboot,rst));
-        if (rst || reboot) {
-          delay(500);
-          if (rst) wifiReset();
-          rebootNow("mqtt",__LINE__);
-        }
-      }
-           
-}
+// le sujet /config n'est plus écouté : les réglages passent uniquement par /Config ( POST ) ou le câble USB
 /*
   payload[length] = '\0';
   String s = String((char*)payload);
@@ -495,9 +475,6 @@ boolean MQTTconnect() {
         MQTTsouscription(t);
       // souscription options
         t=topicName+String(TOPIC_OPTIONS);
-        MQTTsouscription(t);
-      // souscription config
-        t=topicName+String(TOPIC_CONFIG);
         MQTTsouscription(t);
       // annonce a chaque connexion ( broker redemarré sans ses messages retenus ) , puis etat
         if (configSys.HA) {
