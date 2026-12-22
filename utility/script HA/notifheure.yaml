@@ -1,61 +1,235 @@
-# exemple fichier scipt notifheure.yaml dans dossier packages Home assistant
-# ligne a configurer dans Configuration.yaml
+# Exemple de fichier notifheure.yaml , a placer dans le dossier packages de Home Assistant
+# Ligne a ajouter dans configuration.yaml :
 # homeassistant:
-#    packages: !include_dir_named packages
-# si installé dans configuration.yaml ( mettre la balise homeassistant: avant )
+#   packages: !include_dir_named packages
+#
+# Prérequis : Notifheure XL 2.0 ou plus , Home Assistant 2025.10 ou plus , intégration MQTT configurée
+#
+# Ajouter un Notifheure :
+#   1. une entité dans "mqtt: notify:" ( sujets dans la page Infos du Notifheure , Détails MQTT )
+#   2. son nom dans "connus" et dans les choix du champ "target"
+#
+# Depuis Home Assistant 2026.10 , l'action mqtt.publish est réservée aux administrateurs :
+# le script passe par des entités notify , utilisables par tous les membres de la maison.
 ############################################
 ############ Notifheure ####################
 ############################################
-############################################
-# script envoie notif selon emplacement
-# si pas de target précisé envoie vers bureau par défaut
+
+# Une entité par Notifheure. Elle accepte un texte simple ou le JSON préparé par le script :
+#   action: notify.send_message
+#   target: { entity_id: notify.notifheure_salon }
+#   data: { message: "Bonjour" }
+mqtt:
+  notify:
+    - name: "Notifheure bureau"
+      unique_id: notifheure_46fd32_message
+      default_entity_id: notify.notifheure_bureau
+      command_topic: byfeel/NotifheureXL/46fd32/bureau/message
+      availability_topic: byfeel/NotifheureXL/46fd32/bureau/availability
+      command_template: &notifheure_payload >-
+        {{ value if value.startswith('{"msg":') else {"msg": value} | to_json }}
+      qos: 1
+      icon: mdi:message-text-clock
+    - name: "Notifheure salon"
+      unique_id: notifheure_226a33_message
+      default_entity_id: notify.notifheure_salon
+      command_topic: byfeel/NotifheureXL/226a33/salon/message
+      availability_topic: byfeel/NotifheureXL/226a33/salon/availability
+      command_template: *notifheure_payload
+      qos: 1
+      icon: mdi:message-text-clock
+    - name: "Notifheure matt"
+      unique_id: notifheure_680c34_message
+      default_entity_id: notify.notifheure_matt
+      command_topic: byfeel/NotifheureXL/680c34/matt/message
+      availability_topic: byfeel/NotifheureXL/680c34/matt/availability
+      command_template: *notifheure_payload
+      qos: 1
+      icon: mdi:message-text-clock
+
 script:
+  # Envoie une notification a un ou plusieurs Notifheure ( bureau si target est absent ou inconnu )
   notify_notifheure:
-    description: "Send a notification to Notifheure"
+    alias: "Notification Notifheure"
+    description: "Affiche un message sur un ou plusieurs Notifheure"
+    icon: mdi:message-text-clock
+    mode: queued
+    max: 20
     fields:
-      target:
-        description: "choice of Notifheure target (optional)"
-        example: "office"
       message:
-        description: "The message content"
-        example: "The light is on!"
+        name: Message
+        description: "Texte a afficher , 159 octets au plus ( un accent en compte 2 )"
+        required: true
+        example: "Le café est prêt"
+        selector:
+          text:
+      target:
+        name: Notifheure
+        description: "Un ou plusieurs Notifheure , bureau par défaut"
+        example: "salon"
+        selector:
+          select:
+            multiple: true
+            options:
+              - bureau
+              - salon
+              - matt
+              - tous
+      type:
+        name: Type d'affichage
+        description: "Défilement par défaut. Un texte trop long défile toujours"
+        example: "INFO"
+        selector:
+          select:
+            options:
+              - { label: "Défilement", value: "0" }
+              - { label: "Centré", value: "INFO" }
+              - { label: "Fixe", value: "FIX" }
+              - { label: "Pacman", value: "PAC" }
+              - { label: "Flèche", value: "ARROW" }
+              - { label: "Roll", value: "ROLL" }
+      pause:
+        name: Pause
+        description: "Durée d'affichage"
+        example: 5
+        selector:
+          number: { min: 0, max: 180, unit_of_measurement: s }
+      cycle:
+        name: Répétitions
+        description: "Nombre de passages du message"
+        example: 2
+        selector:
+          number: { min: 1, max: 20 }
+      lum:
+        name: Luminosité
+        description: "Luminosité de l'afficheur pendant la notification"
+        example: 10
+        selector:
+          number: { min: 0, max: 15 }
+      anim:
+        name: Animation
+        description: "Remplace le type d'affichage"
+        example: "6"
+        selector:
+          select:
+            options:
+              - { label: "Pacman", value: "0" }
+              - { label: "Flèche 1", value: "1" }
+              - { label: "Roll 1", value: "2" }
+              - { label: "Marcheur", value: "3" }
+              - { label: "Space invader", value: "4" }
+              - { label: "Chevron", value: "5" }
+              - { label: "Coeur", value: "6" }
+              - { label: "Bateau à vapeur", value: "7" }
+              - { label: "Voilier", value: "8" }
+              - { label: "Boule de feu", value: "9" }
+              - { label: "Fusée", value: "10" }
+              - { label: "Ligne", value: "11" }
+              - { label: "Vague", value: "12" }
+              - { label: "Fantôme Pacman", value: "13" }
+              - { label: "Flèche 2", value: "14" }
+              - { label: "Roll 2", value: "15" }
+      ledfx:
+        name: Effet lumineux
+        description: "LED : 3 premiers effets. Relais : Allumé seulement. Neopixel : tous"
+        example: "2"
+        selector:
+          select:
+            options:
+              - { label: "Allumé", value: "1" }
+              - { label: "Flash", value: "2" }
+              - { label: "Respiration", value: "3" }
+              - { label: "Arc-en-ciel", value: "4" }
+              - { label: "Cycle de couleur", value: "5" }
+              - { label: "Cycle continu", value: "6" }
+              - { label: "Cycle allumé puis éteint", value: "7" }
+      color:
+        name: Couleur
+        description: "Couleur de l'effet lumineux ( Neopixel )"
+        example: "1"
+        selector:
+          select:
+            options:
+              - { label: "Blanc", value: "0" }
+              - { label: "Rouge", value: "1" }
+              - { label: "Bleu", value: "2" }
+              - { label: "Vert", value: "3" }
+              - { label: "Jaune", value: "4" }
+              - { label: "Orange", value: "5" }
+              - { label: "Violet", value: "6" }
+              - { label: "Rose", value: "7" }
+      audio:
+        name: Volume MP3
+        description: "Lecteur MP3 seulement : joue le son a ce volume"
+        example: 50
+        selector:
+          number: { min: 1, max: 100, unit_of_measurement: "%" }
+      num:
+        name: Mélodie ou piste
+        description: "Buzzer : mélodie 1 a 25. Lecteur MP3 : numéro de piste , avec le volume"
+        example: 2
+        selector:
+          number: { min: 1, max: 255, mode: box }
       options:
-        description: "display options"
+        name: Autres options
+        description: "Options au format cle=valeur;cle=valeur ( voir docs/API.md ). Prioritaires sur les champs ci-dessus"
         example: "nzo=0;pause=5"
+        selector:
+          text:
+    variables:
+      connus: [bureau, salon, matt]
+      demandes: >-
+        {% set t = target | default('', true) %}
+        {{ (t.split(',') if t is string else t) | map('trim') | map('lower') | list }}
+      cibles: >-
+        {% set choix = connus if 'tous' in demandes else connus | select('in', demandes) | list %}
+        {{ (choix or ['bureau']) | map('regex_replace', '^', 'notify.notifheure_') | list }}
     sequence:
-    - service: mqtt.publish
-      data_template:
-        payload: '{"msg":"{{ message }}","opt":"{{ options }}"}'
-        qos: 1
-        retain: false
-        topic: >
-          {% if target == "bureau" %} 
-          byfeel/NotifheureXL/46fd32/bureau/message 
-          {% elif target == "salon" %} 
-          byfeel/NotifheureXL/226a33/salon/message 
-          {% elif target == "matt" %} 
-          byfeel/NotifheureXL/680c34/matt/message
-          {% else %} 
-          byfeel/NotifheureXL/46fd32/bureau/message 
-          {% endif %}
-      
-### Script notification tous les notifheure
+      - action: notify.send_message
+        target:
+          entity_id: "{{ cibles }}"
+        data:
+          # L'ordre compte : anim remplace type , num passe apres audio , options en dernier
+          message: >-
+            {% set champs = [
+              ('type', type | default(none)), ('pause', pause | default(none)),
+              ('cycle', cycle | default(none)), ('lum', lum | default(none)),
+              ('anim', anim | default(none)), ('ledfx', ledfx | default(none)),
+              ('color', color | default(none)), ('audio', audio | default(none)),
+              ('num', num | default(none))] %}
+            {% set ns = namespace(opt=[]) %}
+            {% for cle, val in champs if val is not none and val | string != '' %}
+              {% set ns.opt = ns.opt + [cle ~ '=' ~ (val | int if val is number else val)] %}
+            {% endfor %}
+            {% if options | default('', true) %}
+              {% set ns.opt = ns.opt + [options] %}
+            {% endif %}
+            {% set texte = (message | default('', true) | string).split() | join(' ') %}
+            {{ {"msg": texte[:159], "opt": ns.opt | join(';')} | to_json }}
+
+  # Tous les Notifheure ( conservé pour les automatisations existantes , équivaut a target: tous )
   notify_notifheure_all:
-      alias: Notification vers tous les Notifheures
-      sequence:
-      - service: script.notify_notifheure
+    alias: "Notification vers tous les Notifheure"
+    icon: mdi:message-text-clock
+    mode: queued
+    max: 20
+    fields:
+      message:
+        name: Message
+        required: true
+        example: "Le café est prêt"
+        selector:
+          text:
+      options:
+        name: Options
+        description: "Options au format cle=valeur;cle=valeur"
+        example: "type=INFO;pause=5"
+        selector:
+          text:
+    sequence:
+      - action: script.notify_notifheure
         data:
-          message: '{{ message }}'
-          target: salon
-          options: '{{ option }}'
-      - service: script.notify_notifheure
-        data:
-          message: '{{ message }}'
-          target: bureau
-          options: '{{ option }}'
-      - service: script.notify_notifheure
-        data:
-          message: '{{ message }}'
-          target: matt
-          options: '{{ option }}'
-      mode: single
+          target: tous
+          message: "{{ message }}"
+          # "option" : ancien nom du champ , encore accepté
+          options: "{{ options | default(option | default(''), true) }}"
