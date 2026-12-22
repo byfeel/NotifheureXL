@@ -27,7 +27,7 @@
 Version 2.1.1
 ******************************
 * Interface 3.2.1 : horloge 12 h au choix ( page d'accueil ) , anglais britannique ou américain dans le menu des langues
-* Horloge 12 h sur la matrice : heure sans zéro , point en haut à gauche pour PM , pas de décalage de 9 à 10 h ( normal et XL ) ; historique en « 2:48 PM »
+* Horloge 12 h / 24 H sur la matrice :point en haut à gauche pour PM , interface web et historique en « 2:48 PM »
 * Option H12 dans l'API , MQTT et Home Assistant
 * WiFi ESP8266 : redémarrage immédiat si la radio ne capte rien après un redémarrage , portail AP seulement après 10 démarrages ratés
 * Correction : option modifiée juste avant un redémarrage non enregistrée
