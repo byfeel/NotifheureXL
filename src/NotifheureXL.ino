@@ -140,6 +140,7 @@ const char* www_username = "admin";
 #define TOPIC_OPTIONS "/options"
 #define TOPIC_CONFIG "/config"
 #define TOPIC_STATE "/state"
+#define TOPIC_REGLAGES "/reglages"   // reglages non secrets , retenu , lecture seule
 #define TEMPO_BROKER 120  // 120 secondes pour mise à jour états auto
 #define DISCOVERY_PREFIX "homeassistant"
 
@@ -376,6 +377,7 @@ byte nzofx;
 //variable minuteur
 bool CR=false;
 bool CRStop=false;
+uint8_t compteurLancement=0;   // incrémenté a chaque lancement ( Home Assistant : relance depuis zero )
 int minuteur=0;
 // variable reveil
 byte notifREV;              // 0 aucune notif , 1 notif led , 2 notif audio , 3 les deux
@@ -1260,6 +1262,15 @@ if (configSys.broker) {
       haUpdate();
       }
     }
+    // alarme ou minuteur modifiés ( bouton , web , MQTT , fin de minuteur , alarme ) : etat envoyé tout de suite
+    static uint32_t sigAlarmeMin=0xFFFFFFFFUL, sigAff=0xFFFFFFFFUL;
+    uint32_t sAff=(CR?1UL:0)|(configSys.DHT?2UL:0)|((uint32_t)configSys.intensity<<2);
+    if (alarmeMinuteurSig()!=sigAlarmeMin || sAff!=sigAff) {
+      sigAlarmeMin=alarmeMinuteurSig();
+      sigAff=sAff;
+      if (configSys.broker && MQTTclient.connected()) MQTTsend();
+    }
+    if (configSys.broker) MQTTreglages();
     // si broker actif
     if (configSys.broker && MQTTclient.connected())  {
          if (millis() - lastTimeMqtt >= (configSys.tempobroker*1000))

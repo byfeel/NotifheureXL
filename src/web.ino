@@ -66,6 +66,7 @@ void handleConfig() {
   } // fin for
 } // fin requete http
 if (upCfg>0) rep=commitConfig(reboot,rst);
+if (configSys.broker && MQTTclient.connected()) MQTTsend();   // Home Assistant : valeurs modifiees depuis la page web
      server.sendHeader("Access-Control-Allow-Origin", "*");
      server.send(200, "text/plain",rep);
      if (rst || reboot) {

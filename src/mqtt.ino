@@ -22,11 +22,56 @@ time_t bootTime() {
   return boot;
 }
 
+// alarme et minuteur : jours de l'alarme ( 1 = dimanche , comme weekday() de TimeLib )
+String jourAlarme() {
+  static const char* noms[]={"","Di","Lu","Ma","Me","Je","Ve","Sa"};
+  String s;
+  for (int i=1;i<8;i++) if (configSys.alDay[i]) { if (s.length()) s+=" "; s+=noms[i]; }
+  return s.length()?s:String("aucun");
+}
+// etat du minuteur : inactif , en cours , en pause
+const char* minuteurEtat() {
+  if (minuteur<=0) return "inactif";
+  return CRStop ? "en pause" : "en cours";
+}
+// signature de l'alarme et du minuteur : tout changement envoie l'etat tout de suite
+uint32_t alarmeMinuteurSig() {
+  uint32_t s=(minuteur>0?1:0)|(CRStop?2:0)|(configSys.REV?4:0);
+  s|=(uint32_t)configSys.timeREV[0]<<3;     // heure : 5 bits
+  s|=(uint32_t)configSys.timeREV[1]<<9;     // minute : 6 bits
+  s|=(uint32_t)configSys.CrTime<<22;         // duree par defaut : 7 bits
+  s|=(uint32_t)(compteurLancement&7)<<29;    // relance : meme durée , nouvelle heure de fin
+  for (int i=1;i<8;i++) if (configSys.alDay[i]) s|=1UL<<(14+i);
+  return s;
+}
+
+// reglages du materiel et du minuteur , sujet retenu /reglages : aucun mot de passe , aucune URL
+// publié au changement et apres chaque connexion au broker
+void MQTTreglages() {
+  static uint32_t dernier=0;
+  if (!MQTTclient.connected()) { dernier=0; return; }   // apres une reconnexion , tout est republié
+  uint32_t sig=(uint32_t)hardConfig.zoneTime | ((uint32_t)hardConfig.XL<<8) | ((uint32_t)hardConfig.typeLED<<9)
+             | ((uint32_t)hardConfig.typeAudio<<12) | ((uint32_t)hardConfig.maxDisplay<<16) | ((uint32_t)configSys.CrTime<<24);
+  if (sig==dernier) return;
+  dernier=sig;
+  DynamicJsonDocument doc(256);
+  doc["zoneTime"]=hardConfig.zoneTime;
+  doc["XL"]=hardConfig.XL;
+  doc["typeLED"]=hardConfig.typeLED;
+  doc["typeAudio"]=hardConfig.typeAudio;
+  doc["maxDisplay"]=hardConfig.maxDisplay;
+  doc["crtime"]=configSys.CrTime;
+  char buffer[256];
+  if (doc.overflowed() || measureJson(doc)>=sizeof(buffer)) return;
+  serializeJson(doc,buffer);
+  MQTTclient.publish((topicName+TOPIC_REGLAGES).c_str(),buffer,true);
+}
+
 // publication de l'etat ( message retenu : Home Assistant le retrouve apres un redemarrage )
 void MQTTsend() {
   GetTemp();   // update info temp
-  char buffer[512];
-  DynamicJsonDocument docMqtt(768);
+  char buffer[768];
+  DynamicJsonDocument docMqtt(1024);
   if (_dht) {
     docMqtt["temperature"] = serialized(String(temperature,2));
     if (_hum) docMqtt["humidity"] = serialized(String(humidity,2));
@@ -42,6 +87,28 @@ void MQTTsend() {
   docMqtt["ip"] = WiFi.localIP().toString();
   docMqtt["sec"] = configSys.SEC;
   docMqtt["h12"] = configSys.H12;
+  // alarme et minuteur
+  char hAlarme[6];
+  snprintf(hAlarme,sizeof(hAlarme),"%02d:%02d",configSys.timeREV[0],configSys.timeREV[1]);
+  docMqtt["alarme"] = configSys.REV;
+  docMqtt["alarmeHeure"] = hAlarme;
+  docMqtt["alarmeJours"] = jourAlarme();
+  docMqtt["minuteurEtat"] = minuteurEtat();
+  docMqtt["dureeMinuteur"] = configSys.CrTime;
+  // affichage : minuteur sur la matrice , température , intensité
+  docMqtt["cr"] = CR;
+  docMqtt["ddht"] = configSys.DHT;
+  docMqtt["int"] = configSys.intensity;
+  // reste du minuteur : seulement en pause ( pendant le décompte , minuteurFin suffit )
+  if (minuteur>0 && CRStop) docMqtt["minuteurReste"] = minuteur;
+  // fin du minuteur : heure UTC , seulement quand il tourne ( Home Assistant : capteur horodatage )
+  time_t utc=time(nullptr);
+  if (minuteur>0 && !CRStop && utc>1600000000) {
+    char iso[26];
+    time_t fin=utc+minuteur;
+    strftime(iso,sizeof(iso),"%Y-%m-%dT%H:%M:%S+00:00",gmtime(&fin));
+    docMqtt["minuteurFin"] = String(iso);
+  }
   docMqtt["hor"] = configSys.HOR;
   docMqtt["lum"] = configSys.LUM;
   // Si led
@@ -54,6 +121,12 @@ void MQTTsend() {
     }
   }
   DBG("envoie publication MQTT");
+  // message trop grand pour le tampon : rien n'est envoyé plutôt qu'un message tronqué
+  size_t taille=measureJson(docMqtt);
+  if (docMqtt.overflowed() || taille>=sizeof(buffer)) {
+    Serial.println(String(F("MQTT : etat trop grand ( "))+String(taille)+F(" octets )"));
+    return;
+  }
   serializeJson(docMqtt, buffer);
   MQTTclient.publish((topicName+TOPIC_STATE).c_str(), buffer, true);
   // capteur detecté apres la derniere annonce : a ajouter dans Home Assistant
@@ -278,12 +351,16 @@ void haBouton(JsonDocument &doc,int btn,bool present) {
 
 // supprime toutes les entités du Notifheure
 void haEffaceTout(const String &prefixe) {
-  const char* sensors[]={"temperature","humidity","wifi","up","ip"};
-  const char* switchs[]={"sec","h12","hor","lum"};
+  const char* sensors[]={"temperature","humidity","wifi","up","ip","alarme_heure","alarme_jours","minuteur_etat","minuteur_fin"};
+  const char* switchs[]={"sec","h12","hor","lum","alarme"};
   for (const char* o : sensors) haEfface(prefixe,"sensor",o);
   for (const char* o : switchs) haEfface(prefixe,"switch",o);
   haEfface(prefixe,"light","led");
   for (int b=1;b<=2;b++) for (int c=1;c<=3;c++) haEfface(prefixe,"device_automation",("btn"+String(b)+"-"+String(c)).c_str());
+  haEfface(prefixe,"number","duree_minuteur");
+  haEfface(prefixe,"button","lancer_minuteur");
+  haEfface(prefixe,"button","pause_minuteur");
+  haEfface(prefixe,"button","arret_minuteur");
   haTemp=haHum=false;
 }
 
@@ -316,6 +393,54 @@ void MQTTconfig(bool nettoyage) {
   haInter(doc,"sec",F("Secondes"),F("mdi:timer-outline"));
   haInter(doc,"h12",F("Horloge 12 h"),F("mdi:hours-24"));
   haInter(doc,"hor",F("Horloge"),F("mdi:clock-digital"));
+  // alarme et minuteur : l'interrupteur commande REV ( option de l'alarme )
+  haEntite(doc,"alarme",F("Alarme"),F("{{ 'ON' if value_json.alarme else 'OFF' }}"));
+  doc["cmd_t"]="~" TOPIC_OPTIONS;
+  doc["pl_on"]=F("{\"REV\":true}");
+  doc["pl_off"]=F("{\"REV\":false}");
+  doc["stat_on"]="ON";
+  doc["stat_off"]="OFF";
+  doc["ic"]=F("mdi:alarm");
+  haPublie(doc,"switch","alarme");
+  haEntite(doc,"alarme_heure",F("Heure de l'alarme"),F("{{ value_json.alarmeHeure | default(none) }}"));
+  doc["ic"]=F("mdi:alarm");
+  haPublie(doc,"sensor","alarme_heure");
+  haEntite(doc,"alarme_jours",F("Jours de l'alarme"),F("{{ value_json.alarmeJours | default(none) }}"));
+  doc["ic"]=F("mdi:calendar-week");
+  haPublie(doc,"sensor","alarme_jours");
+  haEntite(doc,"minuteur_etat",F("Minuteur"),F("{{ value_json.minuteurEtat | default(none) }}"));
+  doc["ic"]=F("mdi:timer-outline");
+  haPublie(doc,"sensor","minuteur_etat");
+  // duree par defaut ( curseur ) et bouton de lancement
+  haEntite(doc,"duree_minuteur",F("Durée du minuteur"),F("{{ value_json.dureeMinuteur | default(none) }}"));
+  doc["cmd_t"]="~" TOPIC_OPTIONS;
+  doc["cmd_tpl"]=F("{\"CRTIME\":{{ value }}}");
+  doc["min"]=1;
+  doc["max"]=120;
+  doc["step"]=1;
+  doc["unit_of_meas"]=F("min");
+  doc["mode"]=F("slider");
+  doc["ic"]=F("mdi:timer-cog");
+  haPublie(doc,"number","duree_minuteur");
+  haEntite(doc,"lancer_minuteur",F("Lancer le minuteur"),nullptr);
+  doc["cmd_t"]="~" TOPIC_OPTIONS;
+  doc["pl_prs"]=F("{\"LANCE\":true}");
+  doc["ic"]=F("mdi:timer-play");
+  haPublie(doc,"button","lancer_minuteur");
+  // pause / reprise et arret du minuteur
+  haEntite(doc,"pause_minuteur",F("Pause / reprendre le minuteur"),nullptr);
+  doc["cmd_t"]="~" TOPIC_OPTIONS;
+  doc["pl_prs"]=F("{\"PAUSE\":true}");
+  doc["ic"]=F("mdi:timer-pause");
+  haPublie(doc,"button","pause_minuteur");
+  haEntite(doc,"arret_minuteur",F("Arrêter le minuteur"),nullptr);
+  doc["cmd_t"]="~" TOPIC_OPTIONS;
+  doc["pl_prs"]=F("{\"ARRET\":true}");
+  doc["ic"]=F("mdi:timer-off");
+  haPublie(doc,"button","arret_minuteur");
+  haEntite(doc,"minuteur_fin",F("Fin du minuteur"),F("{{ value_json.minuteurFin if value_json.minuteurFin is defined else none }}"));
+  doc["dev_cla"]=F("timestamp");
+  haPublie(doc,"sensor","minuteur_fin");
   if (_photocell) haInter(doc,"lum",F("Luminosité automatique"),F("mdi:brightness-auto"));
   else if (nettoyage || !OPT_PHOTOCELL) haEfface(prefixe,"switch","lum");
   // sortie visuelle

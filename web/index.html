@@ -404,8 +404,11 @@ P["timer"]={nav:N("Minuteur"),html:()=>`
   <p class="mu">${T("Modifiable dans")} <a href="#/config">${T("Réglages")}</a>.</p>
 </section>`,
 init(){
-  $("crgo").onclick=()=>opt({MIN:$("crmin").value*60});
-  $("crstop").onclick=()=>opt({MIN:0});
+  // le curseur est la durée par défaut ( enregistrée dans le Notifheure , comme Home Assistant )
+  $("crmin").onchange=e=>opt({CRTIME:e.target.value},true);
+  // Démarrer : enregistre la durée puis lance le minuteur ( une seule requête , dans l'ordre )
+  $("crgo").onclick=()=>opt({CRTIME:$("crmin").value,LANCE:true});
+  $("crstop").onclick=()=>opt({ARRET:true});
   $("crpause").onclick=()=>opt({CRSTP:!S.CRSTOP});
   $("crshow").onclick=()=>opt({CR:!S.CR});
   this.t=setInterval(()=>{if(S.MINUTEUR>0&&!S.CRSTOP){const r=Math.max(0,S.MINUTEUR-Math.round((Date.now()-clockAt)/1000));$("crv").textContent=pad(r/60|0)+":"+pad(r%60)}},1000);
@@ -416,6 +419,9 @@ update(){
   $("crs").textContent=run?(S.CRSTOP?T("En pause"):T("En cours"))+(S.CR?"":" · "+T("masqué sur la matrice")):T("Arrêté");
   $("crpause").textContent=S.CRSTOP?T("Reprendre"):T("Pause");$("crpause").disabled=!run;$("crstop").disabled=!run;
   $("crshow").textContent=S.CR?T("Masquer"):T("Afficher");
+  // durée par défaut : suit l'appareil ( réglage fait depuis Home Assistant ou les réglages ) sauf si on la touche
+  const c=$("crmin");
+  if(c&&document.activeElement!==c&&c.value!==String(S.CRTIME||5)){c.value=S.CRTIME||5;$("crmin_o").textContent=c.value+" min"}
 },
 leave(){clearInterval(this.t)}};
 

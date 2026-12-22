@@ -848,9 +848,25 @@ String SetOptions(String key,String value) {
       upOpt=1;
       rep="INT:"+String(configSys.intensity);
     }
+    // duree par defaut du minuteur ( meme reglage que « crtime » ) : curseur Home Assistant
+    if (key=="CRTIME") { optionsNum(&configSys.CrTime,value,1,120); upOpt=1; rep="CRTIME:"+String(configSys.CrTime)+" mn"; }
+    // pause / reprise du minuteur ( bouton Home Assistant et interface web )
+    if (key=="PAUSE") { if (minuteur>0) { CRStop=!CRStop; upOpt=2; rep="PAUSE : "+String(CRStop?"oui":"non"); } }
+    // arrêt silencieux : pas de message de fin ni de sonnerie ( contrairement a MIN=0 )
+    if (key=="ARRET") { minuteur=0; CRStop=false; CR=false; upOpt=2; rep="ARRET minuteur"; }
+    // lancement comme le bouton physique : durée par défaut , repart de zéro même si le minuteur tourne
+    if (key=="LANCE") {
+        minuteur=configSys.CrTime*60;
+        CRStop=false;
+        CR=true;
+        compteurLancement++;
+        upOpt=2;
+        rep="LANCE : "+String(configSys.CrTime)+" mn";
+    }
     if (key=="MIN") {
         optionsNum(&minuteur,value,0,35999);
         CR=true;
+        compteurLancement++;
         rep="MIN:"+String(minuteur/60)+" mn";
 
         P.displayReset(zoneTime);
