@@ -367,25 +367,38 @@ Seule différence avec HTTP : `LEDINT` va de **0 à 255** par MQTT, comme dans H
 
 ## Home Assistant
 
-Avec MQTT et *Home Assistant : découverte automatique* activés dans les réglages, les interrupteurs et les capteurs sont créés automatiquement.
+Avec MQTT et *Home Assistant : découverte automatique* activés dans les réglages, les interrupteurs, les capteurs et une entité de notification `notify.notifheure_<nom>` sont créés automatiquement.
 
-Pour envoyer une notification depuis une automatisation, avec votre propre sujet :
+Pour envoyer un message (l'entité de notification est présente à partir de la version suivant la 2.1.1) :
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.notifheure_salon
+data:
+  message: "Dehors : {{ states('sensor.temperature_exterieure') }} °C"
+```
+
+Pour ajouter des options, envoyez le JSON complet, `msg` en premier :
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.notifheure_salon
+data:
+  message: >-
+    {{ {"msg": "Le lave-linge est terminé", "opt": "type=INFO;pause=5"} | to_json }}
+```
+
+Le script [notifheure.yaml](../utility/script%20HA/notifheure.yaml) propose toutes ces options dans un formulaire et trouve vos Notifheure tout seul.
+
+Avec une version plus ancienne, utilisez votre propre sujet. Depuis Home Assistant 2026.10, `mqtt.publish` est réservé aux administrateurs :
 
 ```yaml
 action: mqtt.publish
 data:
   topic: byfeel/NotifheureXL/a1b2c3/salon/message
   payload: '{"msg":"Le lave-linge est terminé","opt":"type=INFO;pause=5"}'
-```
-
-Pour que le message contienne une valeur :
-
-```yaml
-action: mqtt.publish
-data:
-  topic: byfeel/NotifheureXL/a1b2c3/salon/message
-  payload: >-
-    {{ {"msg": "Dehors : " ~ states("sensor.temperature_exterieure") ~ " °C"} | to_json }}
 ```
 
 Sans MQTT, dans `configuration.yaml` :

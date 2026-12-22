@@ -276,6 +276,22 @@ void haBouton(JsonDocument &doc,int btn,bool present) {
   }
 }
 
+// notifications : entité notify.notifheure_<nom> , utilisable par notify.send_message.
+// Accepte un texte simple , ou le JSON complet ( msg et opt ) préparé par un script
+void haMessage(JsonDocument &doc) {
+  String nom=hardConfig.nom;
+  nom.replace(" ","_");
+  nom.toLowerCase();
+  haEntite(doc,"message",F("Message"),nullptr);
+  doc.remove("stat_t");   // une entité notify n'a pas d'etat
+  doc["uniq_id"]="notifheure_"+idNotif+"_message";   // le meme que dans utility/script HA/notifheure.yaml
+  doc["def_ent_id"]="notify.notifheure_"+nom;
+  doc["cmd_t"]="~" TOPIC_NOTIF;
+  doc["cmd_tpl"]=F("{{ value if value.startswith('{\"msg\":') else {'msg':value} | to_json }}");
+  doc["ic"]=F("mdi:message-text-clock");
+  haPublie(doc,"notify","message");
+}
+
 // supprime toutes les entités du Notifheure
 void haEffaceTout(const String &prefixe) {
   const char* sensors[]={"temperature","humidity","wifi","up","ip"};
@@ -283,6 +299,7 @@ void haEffaceTout(const String &prefixe) {
   for (const char* o : sensors) haEfface(prefixe,"sensor",o);
   for (const char* o : switchs) haEfface(prefixe,"switch",o);
   haEfface(prefixe,"light","led");
+  haEfface(prefixe,"notify","message");
   for (int b=1;b<=2;b++) for (int c=1;c<=3;c++) haEfface(prefixe,"device_automation",("btn"+String(b)+"-"+String(c)).c_str());
   haTemp=haHum=false;
 }
@@ -318,6 +335,8 @@ void MQTTconfig(bool nettoyage) {
   haInter(doc,"hor",F("Horloge"),F("mdi:clock-digital"));
   if (_photocell) haInter(doc,"lum",F("Luminosité automatique"),F("mdi:brightness-auto"));
   else if (nettoyage || !OPT_PHOTOCELL) haEfface(prefixe,"switch","lum");
+  // notifications
+  haMessage(doc);
   // sortie visuelle
   if (hardConfig.typeLED>0) {
     haEntite(doc,"led",F("LED"),nullptr);
