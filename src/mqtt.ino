@@ -276,18 +276,33 @@ void haBouton(JsonDocument &doc,int btn,bool present) {
   }
 }
 
+// nom d'entité sans accents , en minuscules , lettres et chiffres seulement ( « Séjour » -> sejour )
+String slugNom(String s) {
+  static const char* const accents[]={"é","è","ê","ë","É","È","Ê","Ë","à","â","ä","À","Â","Ä","ô","ö","Ô","Ö",
+                                      "î","ï","Î","Ï","ç","Ç","ù","û","ü","Ù","Û","Ü","ÿ","ñ","Ñ"};
+  static const char sans[]="eeeeEEEEaaaAAAooOOiiIIcCuuuUUUynN";
+  for (unsigned i=0;i<sizeof(accents)/sizeof(accents[0]);i++) s.replace(accents[i], String(sans[i]));
+  String r="";
+  for (unsigned i=0;i<s.length();i++) {
+    char c=s[i];
+    if (c>='A' && c<='Z') c+=32;
+    if ((c>='a' && c<='z') || (c>='0' && c<='9')) r+=c;
+    else if (r.length() && r[r.length()-1]!='_') r+='_';
+  }
+  while (r.length() && r[r.length()-1]=='_') r.remove(r.length()-1);
+  return r.length() ? r : String("notifheure");
+}
+
 // notifications : entité notify.notifheure_<nom> , utilisable par notify.send_message.
 // Accepte un texte simple , ou le JSON complet ( msg et opt ) préparé par un script
 void haMessage(JsonDocument &doc) {
-  String nom=hardConfig.nom;
-  nom.replace(" ","_");
-  nom.toLowerCase();
+  String nom=slugNom(hardConfig.nom);
   haEntite(doc,"message",F("Message"),nullptr);
   doc.remove("stat_t");   // une entité notify n'a pas d'etat
   doc["uniq_id"]="notifheure_"+idNotif+"_message";   // le meme que dans utility/script HA/notifheure.yaml
-  doc["def_ent_id"]="notify.notifheure_"+nom;
+  doc["def_ent_id"]="notify.notifheure_"+nom;   // nom sans accents ( slugNom )
   doc["cmd_t"]="~" TOPIC_NOTIF;
-  doc["cmd_tpl"]=F("{{ value if value.startswith('{\"msg\":') else {'msg':value} | to_json }}");
+  doc["cmd_tpl"]=F("{{ value if value.strip().startswith('{') else {'msg':value} | to_json }}");
   doc["ic"]=F("mdi:message-text-clock");
   haPublie(doc,"notify","message");
 }

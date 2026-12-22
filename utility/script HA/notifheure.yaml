@@ -24,7 +24,7 @@
 #       command_topic: byfeel/NotifheureXL/a1b2c3/salon/message
 #       availability_topic: byfeel/NotifheureXL/a1b2c3/salon/availability
 #       command_template: >-
-#         {{ value if value.startswith('{"msg":') else {"msg": value} | to_json }}
+#         {{ value if value.strip().startswith('{') else {"msg": value} | to_json }}
 ############################################
 ############ Notifheure ####################
 ############################################
