@@ -1,5 +1,9 @@
 # Notifheure XL
 
+<p align="center">
+  <img src="docs/notifheure-vue-horloge.jpeg" alt="Notifheure XL : horloge sur matrices LED" width="600">
+</p>
+
 🇫🇷 Français · [🇬🇧 English](README.en.md)
 
 [![Version en cours](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbyfeel%2FNotifheureXL%2Fmaster%2Fsrc%2FNotifheureXL.ino&search=%23define%20_VERSION%20%22(%5B%5E%22%5D%2B)%22&replace=%241&label=version%20en%20cours&color=blue)](https://github.com/byfeel/NotifheureXL/tree/master)
@@ -16,6 +20,8 @@
 **Schémas de câblage des accessoires : [docs/CABLAGE.md](docs/CABLAGE.md)**
 
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
+
+**Plus d'informations sur le blog : [byfeel.info](https://byfeel.info)**
 
 ******************************
 Version 2.1.1

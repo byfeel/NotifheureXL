@@ -1,5 +1,9 @@
 # Notifheure XL
 
+<p align="center">
+  <img src="docs/notifheure-vue-horloge.jpeg" alt="Notifheure XL: LED matrix clock" width="600">
+</p>
+
 [🇫🇷 Français](README.md) · 🇬🇧 English
 
 [![Current version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbyfeel%2FNotifheureXL%2Fmaster%2Fsrc%2FNotifheureXL.ino&search=%23define%20_VERSION%20%22(%5B%5E%22%5D%2B)%22&replace=%241&label=current%20version&color=blue)](https://github.com/byfeel/NotifheureXL/tree/master)
@@ -10,6 +14,8 @@
 Notifheure XL is a clock and notification display built on MAX7219 LED matrices, driven by an ESP8266 or an ESP32. It shows the time and displays messages sent by your home automation system over HTTP or MQTT, with Home Assistant auto-discovery.
 
 > The detailed guides are in French. The web interface is available in English, French, German and Spanish.
+>
+> More information on the blog: [byfeel.info](https://byfeel.info)
 
 ## Features
 
