@@ -606,6 +606,7 @@ WebServerType server(80);         // serveur WEB sur port 80
 // config.ino
 void debugEeprom(bool rEp=true);
 void readEConfig(bool reset=false);
+void questionMotDePasse();
 String createJson(sConfigSys  &config,bool flagCreate=false,bool forWeb=false);
 // sorties.ino
 void audio(char action='P');
@@ -647,6 +648,7 @@ void setup() {
  createDisplay();   // broche CS selon le cablage enregistré
  // options absentes ( include/pins.h ) : ignorées quel que soit le reglage enregistré
  applyHardwareOptions();
+ questionMotDePasse();   // terminal USB : changement du mot de passe ( 5 s au demarrage )
  // ******************** init screen --- Start
 
 

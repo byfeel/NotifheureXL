@@ -43,6 +43,8 @@ curl -u admin:MOTDEPASSE "http://192.168.1.50/Config?speed=40"
 
 Sans mot de passe correct, la réponse est `401`.
 
+Mot de passe oublié : [docs/MOT_DE_PASSE.md](MOT_DE_PASSE.md) explique la réinitialisation par le câble USB.
+
 ---
 
 ## Envoyer une notification : `/Notification`

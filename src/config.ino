@@ -891,3 +891,47 @@ void updateOptions() {
     }
   upOpt=0;
 }
+
+// ******************************************************************
+// Changement du mot de passe depuis le terminal ( cable USB ) , au demarrage :
+// « Changer le mot de passe ? (O/N) » pendant 5 s. Sans reponse : demarrage normal.
+// Seul le mot de passe est modifié : le reste de la configuration est conservé.
+// Appelé dans setup apres readEConfig ( hardConfig chargé ).
+// ******************************************************************
+void questionMotDePasse() {
+  Serial.println();
+  Serial.print(F("Changer le mot de passe ? (O/N) : "));
+  uint32_t t0=millis();
+  bool oui=false;
+  while (millis()-t0 < 5000) {
+    if (Serial.available()) {
+      char c=Serial.read();
+      if (c=='O' || c=='o') { oui=true; break; }
+      if (c=='N' || c=='n') break;
+    }
+    yield();
+  }
+  if (!oui) { Serial.println(F("\nDemarrage normal.")); return; }
+
+  Serial.println();
+  Serial.println(F("Nouveau mot de passe : 4 a 20 caracteres sans espace ni accent."));
+  Serial.print(F("Vide = aucun mot de passe. Entree pour valider : "));
+  String saisie="";
+  t0=millis();
+  while (millis()-t0 < 60000) {
+    if (Serial.available()) {
+      char c=Serial.read();
+      if (c=='\r' || c=='\n') break;
+      if (c==8 || c==127) { if (saisie.length()) { saisie.remove(saisie.length()-1); Serial.print(F("\b \b")); } }
+      else if (saisie.length()<20) { saisie+=c; Serial.print('*'); }   // etoiles : le mot de passe n'est jamais affiché
+      t0=millis();   // delai de 60 s entre deux caracteres
+    }
+    yield();
+  }
+  Serial.println();
+  if (!setAdminPass(saisie)) {
+    Serial.println(F("Mot de passe refuse ( longueur ou caractere interdit ) : inchange."));
+    return;
+  }
+  Serial.println(saisie.length() ? F("Mot de passe enregistre.") : F("Mot de passe supprime : aucun mot de passe."));
+}
