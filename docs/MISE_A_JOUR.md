@@ -10,6 +10,15 @@ Durée : environ 15 minutes. Le Notifheure est indisponible 2 à 3 minutes.
 
 ---
 
+## Ce qui change en 2.2.0
+
+- **Home Assistant : alarme et minuteur** : interrupteur d'alarme, heure et jours de l'alarme, état du minuteur, heure de fin, durée réglable (1 à 120 min), boutons lancer / pause / arrêt. L'arrêt depuis Home Assistant est silencieux.
+- **Home Assistant : entité `notify`** créée automatiquement au premier échange : `notify.notifheure_<nom>`. Vous pouvez envoyer un texte brut ou du JSON `{"msg": ..., "opt": ...}` depuis n'importe quel script ou automatisation. Le modèle de script est dans `utility/script HA/notifheure.yaml`.
+- **Messages simultanés** : un message reçu pendant l'affichage d'un autre ne remplace plus la fin de celui-ci. Les messages attendent dans une file (6 maximum) et s'affichent l'un après l'autre.
+- **Interface 3.3.0** : page minuteur (durée, lancer, pause, arrêt) et bandeau d'avertissement sur l'accueil tant qu'aucun mot de passe n'est défini.
+- **Sécurité** : les remises à zéro et le redémarrage ne se font plus que par POST, avec `confirme=` pour les remises à zéro. Elles ne passent plus par MQTT. Voir [MOT_DE_PASSE.md](MOT_DE_PASSE.md).
+- **Changement** : le sujet MQTT de configuration (`/config`) n'existe plus. Les réglages du réseau et du MQTT se font dans `/Config` ou par le câble USB.
+
 ## Ce qui change en 2.1.1
 
 - **Horloge 12 heures** au choix (page d'accueil, section Affichage) : heure sans zéro (1 à 12), un point en haut à gauche indique l'après-midi (PM), comme sur les réveils américains. L'heure ne se décale pas au passage de 9 à 10. L'historique affiche « 2:48 PM ».

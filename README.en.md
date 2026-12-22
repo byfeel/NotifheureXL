@@ -58,7 +58,15 @@ The wiring diagrams in [docs/schemas/](docs/schemas/) are easy to follow without
 3. Connect to the **`AP-NotifXL`** WiFi network with a phone, then choose your WiFi network.
 4. Open the Notifheure's address in a browser. The **Hardware** page opens for the first setup: name, time zone, number of matrices, module type and accessories.
 
-## Latest release: 2.1.1
+## Latest release: 2.2.0
+
+- Home Assistant: alarm and timer entities, and an automatic `notify` entity (`notify.notifheure_<name>`) for your scripts
+- Simultaneous messages are queued and no longer overwrite the one being displayed
+- Interface 3.3.0: timer page and a warning banner while no password is set
+- Security: resets and restart by POST only, never by MQTT. Forgotten password: reset from the USB terminal at boot
+- Change: the MQTT configuration topic was removed; network and MQTT settings are made in `/Config` or over USB
+
+## Previous release: 2.1.1
 
 - 12-hour clock option: hour without leading zero, a dot at the top left for PM, no shift between 9 and 10 (normal and XL display)
 - English (UK) or English (US) in the language menu

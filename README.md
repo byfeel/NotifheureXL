@@ -11,7 +11,7 @@
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-**Mise à jour vers la 2.1.1 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.2.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
 
@@ -22,6 +22,15 @@
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
 
 **Plus d'informations sur le blog : [byfeel.info](https://byfeel.info)**
+
+******************************
+Version 2.2.0
+******************************
+* Interface 3.3.0 : page minuteur , bandeau sécurité tant qu'aucun mot de passe n'est défini
+* Home Assistant : alarme et minuteur ( état , durée , pause , arrêt , lancement ) , entité notify créée automatiquement ( notify.notifheure_<nom> )
+* Messages simultanés mis en file d'attente : plus d'écrasement de l'affichage
+* Sécurité : remises à zéro et redémarrage par POST seulement , jamais par MQTT ; mot de passe oublié : réinitialisation par le câble USB au démarrage
+* Changement : le sujet MQTT de configuration ( /config ) n'existe plus
 
 ******************************
 Version 2.1.1
