@@ -1,14 +1,21 @@
-# Mettre à jour son Notifheure XL vers la version 2.1.0
+# Mettre à jour son Notifheure XL vers la version 2.1.1
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-Ce guide explique comment passer un Notifheure XL **1.1.x** (ESP8266 / Wemos D1 mini) à la version **2.1.0**, par le WiFi (OTA), **sans perdre sa configuration**, ni ses réglages MQTT et Home Assistant.
+Ce guide explique comment passer un Notifheure XL **1.1.x** (ESP8266 / Wemos D1 mini) à la version **2.1.1**, par le WiFi (OTA), **sans perdre sa configuration**, ni ses réglages MQTT et Home Assistant.
 
 Il explique aussi comment faire une **première installation par câble USB**, sur ESP8266 ou sur ESP32.
 
 Durée : environ 15 minutes. Le Notifheure est indisponible 2 à 3 minutes.
 
 ---
+
+## Ce qui change en 2.1.1
+
+- **Horloge 12 heures** au choix (page d'accueil, section Affichage) : heure sans zéro (1 à 12), un point en haut à gauche indique l'après-midi (PM), comme sur les réveils américains. L'heure ne se décale pas au passage de 9 à 10. L'historique affiche « 2:48 PM ».
+- **Anglais britannique ou américain** au choix dans le menu des langues : dates jour/mois ou mois/jour.
+- **WiFi ESP8266 plus fiable au redémarrage** : quand la radio ne capte rien après un redémarrage, le Notifheure redémarre aussitôt au lieu d'ouvrir le portail AP-NotifXL. Le portail ne s'ouvre qu'après 10 démarrages ratés d'affilée.
+- **Correction** : une option modifiée juste avant un redémarrage n'était pas enregistrée.
 
 ## Ce qui change en 2.1.0
 
@@ -55,10 +62,10 @@ Fichiers à télécharger :
 
 | Fichier | Pour |
 |---|---|
-| `notifheureXL-2.1.0-esp8266-firmware.bin` | ESP8266 : le programme |
-| `notifheureXL-2.1.0-esp8266-littlefs.bin` | ESP8266 : l'interface web |
-| `notifheureXL-2.1.0-esp32-factory.bin` | ESP32 : première installation par USB (tout en un) |
-| `notifheureXL-2.1.0-esp32-firmware.bin` / `-esp32-littlefs.bin` | ESP32 : mises à jour suivantes par OTA |
+| `notifheureXL-2.1.1-esp8266-firmware.bin` | ESP8266 : le programme |
+| `notifheureXL-2.1.1-esp8266-littlefs.bin` | ESP8266 : l'interface web |
+| `notifheureXL-2.1.1-esp32-factory.bin` | ESP32 : première installation par USB (tout en un) |
+| `notifheureXL-2.1.1-esp32-firmware.bin` / `-esp32-littlefs.bin` | ESP32 : mises à jour suivantes par OTA |
 | `SHA256SUMS.txt` | pour vérifier que les fichiers ne sont pas abîmés (facultatif) |
 
 Placez `espota.py` et les fichiers `.bin` **dans un même dossier**, par exemple `Notifheure`.
@@ -107,7 +114,7 @@ Ouvrez un terminal **dans le dossier `Notifheure`** :
 Tapez (sous macOS / Linux, remplacez `python` par `python3`) :
 
 ```
-python espota.py -i 192.168.1.50 -p 8266 -r -f notifheureXL-2.1.0-esp8266-firmware.bin
+python espota.py -i 192.168.1.50 -p 8266 -r -f notifheureXL-2.1.1-esp8266-firmware.bin
 ```
 
 - Une barre de progression s'affiche et la matrice indique **OTA**.
@@ -125,7 +132,7 @@ Si la commande échoue, voir [En cas de problème](#en-cas-de-problème).
 Même chose, avec l'option `-s` (système de fichiers) et l'autre fichier :
 
 ```
-python espota.py -i 192.168.1.50 -p 8266 -r -s -f notifheureXL-2.1.0-esp8266-littlefs.bin
+python espota.py -i 192.168.1.50 -p 8266 -r -s -f notifheureXL-2.1.1-esp8266-littlefs.bin
 ```
 
 Attendez la fin et le redémarrage (30 secondes).
@@ -149,7 +156,7 @@ La page *Réglages* de la nouvelle interface donne aussi accès à cet import (b
 
 Ouvrez `http://192.168.1.50/` : la nouvelle interface s'affiche.
 
-- **Infos** : la version du firmware est **2.1.0** et la version de l'interface **3.2.0**.
+- **Infos** : la version du firmware est **2.1.1** et la version de l'interface **3.2.1**.
 - **Réglages** (⚙️), onglet **Paramétrage** : vos réglages MQTT, URLs et messages sont revenus.
 - **Accueil** : la ligne *MQTT* indique le nom de votre serveur avec un point vert.
 - **Home Assistant** : les entités du Notifheure sont de nouveau disponibles, avec les mêmes identifiants (`entity_id`). Vos automatisations et tableaux de bord continuent de fonctionner.
@@ -245,13 +252,13 @@ Le nom du module est gravé sur son capot métallique. La page **Infos** du Noti
 **ESP8266 (Wemos D1 mini, 4 Mo)** :
 
 ```
-python -m esptool --port COM3 write_flash 0x0 notifheureXL-2.1.0-esp8266-firmware.bin 0x300000 notifheureXL-2.1.0-esp8266-littlefs.bin
+python -m esptool --port COM3 write_flash 0x0 notifheureXL-2.1.1-esp8266-firmware.bin 0x300000 notifheureXL-2.1.1-esp8266-littlefs.bin
 ```
 
 **ESP32 (ESP32-WROOM-32 / DevKit, 4 Mo)** :
 
 ```
-python -m esptool --chip esp32 --port COM3 write_flash 0x0 notifheureXL-2.1.0-esp32-factory.bin
+python -m esptool --chip esp32 --port COM3 write_flash 0x0 notifheureXL-2.1.1-esp32-factory.bin
 ```
 
 Sans rien installer, depuis Chrome ou Edge, vous pouvez aussi utiliser <https://espressif.github.io/esptool-js/> :
@@ -278,8 +285,8 @@ Les branchements diffèrent selon la carte : voir [Cartes compatibles et branche
 Même procédure qu'aux étapes 2 et 3, avec le **port 3232** et les fichiers ESP32 :
 
 ```
-python espota.py -i 192.168.1.50 -p 3232 -r -f notifheureXL-2.1.0-esp32-firmware.bin
-python espota.py -i 192.168.1.50 -p 3232 -r -s -f notifheureXL-2.1.0-esp32-littlefs.bin
+python espota.py -i 192.168.1.50 -p 3232 -r -f notifheureXL-2.1.1-esp32-firmware.bin
+python espota.py -i 192.168.1.50 -p 3232 -r -s -f notifheureXL-2.1.1-esp32-littlefs.bin
 ```
 
 ---
@@ -416,8 +423,8 @@ Les fichiers `.ino` sont réunis en un seul programme à la compilation, `Notifh
 3. Fusionnez dans `master`, puis posez et poussez le tag :
 
    ```
-   git tag -a 2.1.0 -m "Version 2.1.0"
-   git push origin 2.1.0
+   git tag -a 2.1.1 -m "Version 2.1.1"
+   git push origin 2.1.1
    ```
 
 GitHub Actions ( `.github/workflows/release.yml` ) compile alors les deux cartes et publie la release avec ses fichiers, en 5 minutes environ. Chaque push sur `master` est aussi compilé, sans rien publier : une erreur de compilation apparaît dans l'onglet **Actions**. Si le tag ne correspond pas à `_VERSION`, ou si le texte manque, rien n'est publié : l'onglet **Actions** du dépôt indique pourquoi.

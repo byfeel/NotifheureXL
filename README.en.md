@@ -52,15 +52,13 @@ The wiring diagrams in [docs/schemas/](docs/schemas/) are easy to follow without
 3. Connect to the **`AP-NotifXL`** WiFi network with a phone, then choose your WiFi network.
 4. Open the Notifheure's address in a browser. The **Hardware** page opens for the first setup: name, time zone, number of matrices, module type and accessories.
 
-## Latest release: 2.1.0
+## Latest release: 2.1.1
 
-- Web interface 3.2.0 in English, French, German and Spanish, chosen from the browser language or with the flag
-- One file per language in `web/langues`, with a template to add new ones
-- Settings: new Upload tab (web interface update, configuration import)
-- Info page: last click of each button, memory diagnostics, values refreshed every 10 seconds
-- Visual output: relay that is active when its input is low
-- Fixes: buttons on ESP32, ESP32 OTA updates that often failed at around 60-70 %
-- 4 KB of RAM freed on ESP8266
-- Wiring diagrams and supported boards in the documentation
+- 12-hour clock option: hour without leading zero, a dot at the top left for PM, no shift between 9 and 10 (normal and XL display)
+- English (UK) or English (US) in the language menu
+- ESP8266 WiFi: immediate restart when the radio picks up nothing after a reboot; the AP-NotifXL portal opens only after 10 failed boots in a row
+- Fix: an option changed just before a restart was not saved
+
+Version 2.1.0 brought the web interface in four languages, button and memory diagnostics, the relay active low and fixes for ESP32 buttons and updates.
 
 The full history of changes is in the [French README](README.md).

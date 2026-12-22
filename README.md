@@ -7,7 +7,7 @@
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-**Mise à jour vers la 2.1.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.1.1 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
 
@@ -16,6 +16,15 @@
 **Schémas de câblage des accessoires : [docs/CABLAGE.md](docs/CABLAGE.md)**
 
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
+
+******************************
+Version 2.1.1
+******************************
+* Interface 3.2.1 : horloge 12 h au choix ( page d'accueil ) , anglais britannique ou américain dans le menu des langues
+* Horloge 12 h sur la matrice : heure sans zéro , point en haut à gauche pour PM , pas de décalage de 9 à 10 h ( normal et XL ) ; historique en « 2:48 PM »
+* Option H12 dans l'API , MQTT et Home Assistant
+* WiFi ESP8266 : redémarrage immédiat si la radio ne capte rien après un redémarrage , portail AP seulement après 10 démarrages ratés
+* Correction : option modifiée juste avant un redémarrage non enregistrée
 
 ******************************
 Version 2.1.0
