@@ -61,6 +61,18 @@ void utf8Ascii(char* s)
   *cp = '\0';   // terminate the new string
 }
 
+// Copie un texte dans un tampon de BUF_SIZE octets : 159 octets au plus, sans couper un caractere UTF-8
+void copieNotif(const String &src, char *dst) {
+  size_t n = src.length();
+  if (n > BUF_SIZE-1) {
+    n = BUF_SIZE-1;
+    // le premier octet non copié ne doit pas être une suite de caractère UTF-8 ( 10xxxxxx )
+    while (n > 0 && ((uint8_t)src.charAt(n) & 0xC0) == 0x80) n--;
+  }
+  memcpy(dst, src.c_str(), n);
+  dst[n] = '\0';
+}
+
 // La zone a-t-elle un message en attente dans la file ?
 bool notifFileZonePresente(byte zone) {
   for (byte k=0;k<notifFileNb;k++) if (notifFileZone[k]==zone) return true;
@@ -132,7 +144,7 @@ void displayNotif(String Msg,uint8_t NZO,byte type,textPosition_t pos, uint16_t 
  notifTmp = Notification[NZO];
  sNotif &cible = occupee ? notifTmp : Notification[NZO];
  //transfert message
- Msg.toCharArray( cible.Notif,BUF_SIZE);
+ copieNotif(Msg, cible.Notif);
  utf8Ascii(cible.Notif);
   cible.Alert=true;
   cible.type=type;

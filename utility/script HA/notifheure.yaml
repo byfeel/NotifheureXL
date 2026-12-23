@@ -190,7 +190,8 @@ script:
               {% set ns.opt = ns.opt + [options] %}
             {% endif %}
             {% set texte = (message | default('', true) | string).split() | join(' ') %}
-            {{ {"msg": texte[:159], "opt": ns.opt | join(';')} | to_json }}
+            {# pas de coupure ici : le Notifheure coupe a 159 octets , sans couper un caractere accentue #}
+            {{ {"msg": texte, "opt": ns.opt | join(';')} | to_json }}
 
   # Tous les Notifheure ( conservé pour les automatisations existantes , équivaut a target: tous )
   notify_notifheure_all:

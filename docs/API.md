@@ -59,7 +59,7 @@ Réponse : `Message : Le café est prêt`. Si `msg` est absent ou vide : `Messag
 
 | Paramètre | Valeurs | Effet |
 |---|---|---|
-| `msg` | texte, 159 octets au plus (un accent en compte 2) | le message, **obligatoire** |
+| `msg` | texte, 159 octets au plus (un accent en compte 2) ; au-delà, le Notifheure coupe à la limite sans couper un caractère | le message, **obligatoire** |
 | `nzo` | numéro de zone | zone d'affichage, par défaut la zone message. Les numéros sont dans la page **Infos** |
 | `type` | `0` à `7`, ou un nom | voir ci-dessous |
 | `pause` | 0 à 180 | durée d'affichage, en secondes |

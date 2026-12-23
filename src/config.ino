@@ -193,7 +193,7 @@ void addHisto(String msg,int NZO,char flag) {
     }
   }
   //ajout enregistrement sur index en cours
-  msg.toCharArray( histNotif[0].Notif,BUF_SIZE);
+  copieNotif(msg, histNotif[0].Notif);
   histNotif[0].date=now();
   histNotif[0].flag=flag;
   // test index
