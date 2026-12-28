@@ -1340,6 +1340,29 @@ if (configSys.broker) {
       }
     }
 
+    // surveillance reseau : toutes les heures , toutes les 5 min tant que l'heure n'est pas synchronisée
+    // ( coupure de courant : la box peut revenir après le Notifheure )
+    // internet ou heure KO : relance SNTP et wifi ; redemarrage au 3e echec d'affilée
+    static unsigned long netCheckAt = 0;
+    static byte netEchecs = 0;
+    if (netCheckAt==0) netCheckAt=millis();
+    bool heureOK = ntpOK && (now()-_lastSynchro < 7200);   // synchro NTP de moins de 2 h
+    unsigned long netDelai = heureOK ? 3600000UL : 300000UL;
+    if (millis()-netCheckAt >= netDelai) {
+      netCheckAt=millis();
+      testnet();
+      heureOK = ntpOK && (now()-_lastSynchro < 7200);
+      if (netOK && heureOK) {
+        netEchecs=0;
+      } else {
+        netEchecs++;
+        bootLog("Surveillance : internet "+String(netOK?"ok":"KO")+" , heure "+String(heureOK?"ok":"KO")+" , echec "+String(netEchecs)+"/3");
+        if (netEchecs>=3) rebootNow("NotifheureXL",__LINE__);
+        startNTP();
+        WiFi.reconnect();
+      }
+    }
+
     // sauvegardes differées
     if (configDirty && millis()-configDirtyAt >= SAVE_CONFIG_DELAY) {
       configDirty=false;

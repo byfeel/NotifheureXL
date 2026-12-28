@@ -559,7 +559,7 @@ P["config"]={nav:N("Paramétrage"),html:()=>{
   ${ta==1?`<section class="c"><h2>${T("Notification sonore")} · ${esc(T(TYPEAUDIO[ta]))}</h2>
     ${F.sel("aucr",T("Mélodie du minuteur"),MUSIC,S.CRFXSOUND)}${F.sel("aual",T("Mélodie de l'alarme"),MUSIC,S.ALFXSOUND)}</section>`:""}
   ${S.DHT?`<section class="c"><h2>${T("Capteur")} · ${esc(S.DHTMODEL)} ( ${esc(S.TEMP)} °C / ${esc(S.HUM)} % )</h2>
-    ${F.range("oft",T("Correction température"),-4,4,S.OFT," °",' step="0.1"')}${F.range("ofh",T("Correction humidité"),-4,4,S.OFH," %",' step="0.1"')}
+    ${F.range("oft",T("Correction température"),-4,4,S.OFT," °",' step="0.1"')}${F.range("ofh",T("Correction humidité"),-10,10,S.OFH," %",' step="0.1"')}
     ${F.range("tempoddht",T("Affichage de la température sur la matrice, toutes les"),1,120,S.TEMPDDHT," min")}</section>`:""}
   <section class="c"><h2>${T("Minuteur et alarme")}</h2>
     ${F.txt("crtext",T("Message de fin de minuteur"),S.MSGMINUT,' maxlength="79"')}
