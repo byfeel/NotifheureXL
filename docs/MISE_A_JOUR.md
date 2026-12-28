@@ -10,6 +10,12 @@ Durée : environ 15 minutes. Le Notifheure est indisponible 2 à 3 minutes.
 
 ---
 
+## Ce qui change en 2.2.1
+
+- **Surveillance réseau** : toutes les heures, le Notifheure vérifie son accès à internet et l'heure (NTP). En cas d'échec, il relance le wifi et la synchro de l'heure, et redémarre au troisième échec d'affilée. Toutes les 5 minutes tant que l'heure n'est pas synchronisée. Après une coupure de courant, l'heure se remet à jour dès que la box revient, au lieu de rester à 00:00.
+- **Correction d'humidité** : de -10 à +10 % (au lieu de -4 à +4).
+- Pour la mise à jour depuis une 2.2.0 : le firmware suffit, puis l'interface `index.html.gz` par `/Upload` pour obtenir le nouveau réglage d'humidité. Ne pas envoyer le fichier `littlefs` : la configuration serait effacée.
+
 ## Ce qui change en 2.2.0
 
 - **Home Assistant : alarme et minuteur** : interrupteur d'alarme, heure et jours de l'alarme, état du minuteur, heure de fin, durée réglable (1 à 120 min), boutons lancer / pause / arrêt. L'arrêt depuis Home Assistant est silencieux.

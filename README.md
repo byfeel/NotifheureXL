@@ -11,7 +11,7 @@
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/D7U82CPNEE)
 
-**Mise à jour vers la 2.2.0 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
+**Mise à jour vers la 2.2.1 : suivez le guide [docs/MISE_A_JOUR.md](docs/MISE_A_JOUR.md)** ( sauvegarde de la configuration , OTA , installation USB ).
 
 **Piloter le Notifheure ( HTTP , MQTT , Home Assistant ) : [docs/API.md](docs/API.md)**
 
@@ -22,6 +22,12 @@
 **Ajouter une langue à l'interface web : [web/langues/LISEZMOI.md](web/langues/LISEZMOI.md)**
 
 **Plus d'informations sur le blog : [byfeel.info](https://byfeel.info)**
+
+******************************
+Version 2.2.1
+******************************
+* Interface 3.3.1 : correction humidité de -10 à +10 %
+* Surveillance réseau : toutes les heures , test d'accès internet et de l'heure NTP ; en cas d'échec , relance du wifi et de la synchro ; redémarrage au 3e échec d'affilée ( après une coupure de courant , l'heure se resynchronise dès que la box revient , au lieu de rester à 00:00 )
 
 ******************************
 Version 2.2.0
